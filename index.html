@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1a0612" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👗</text></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700;1,900&family=Jost:wght@400;500;600;700&family=Oswald:wght@500;600&display=swap" rel="stylesheet" />
+    <title>Laura turns 29</title>
+    <meta name="claude:search" content="Web app per i giochi a squadre di una festa di compleanno, in rosa fucsia a tema teatro con tende di velluto. Gli ospiti ritirano un biglietto dal telefono, il proiettore mostra QR code e classifica, la regia assegna squadre e punti. Anteprima demo con dati di esempio." />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      // Paracadute senza React: se la pagina resta vuota (browser troppo vecchio o errore), mostra cosa fare.
+      (function () {
+        function help() {
+          var r = document.getElementById('root');
+          if (!r || r.children.length) return;
+          r.innerHTML = '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#1a0612;color:#f6ead2;font-family:sans-serif;text-align:center"><div style="max-width:340px"><h1 style="font-size:24px">La pagina non si carica</h1><p>Il link si è aperto dentro WhatsApp o Instagram, o il browser è da aggiornare.</p><p>Tocca i tre puntini in alto a destra e scegli «Apri in Safari» o «Apri in Chrome».</p><button onclick="location.reload()" style="margin-top:12px;padding:14px 24px;border:0;border-radius:14px;background:#ff2d95;color:#1f0714;font-weight:700;font-size:16px">RIPROVA</button></div></div>';
+        }
+        window.addEventListener('error', function () { setTimeout(help, 1500); });
+        setTimeout(help, 12000);
+      })();
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

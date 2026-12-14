@@ -1,0 +1,117 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "secret": {
+      ".read": false,
+      ".write": false
+    },
+    "content": {
+      ".read": "auth != null && root.child('hosts').child(auth.uid).exists()",
+      ".write": "auth != null && root.child('hosts').child(auth.uid).exists()"
+    },
+    "hosts": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && newData.isString() && ((root.child('secret/hostCode').exists() && newData.val().toLowerCase() === (root.child('secret/hostCode').val() + '').toLowerCase()) || (root.child('hostCode').exists() && newData.val().toLowerCase() === (root.child('hostCode').val() + '').toLowerCase()))"
+      }
+    },
+    "config": {
+      ".read": true,
+      ".write": "auth != null && root.child('hosts').child(auth.uid).exists()"
+    },
+    "teams": {
+      ".read": true,
+      ".write": "auth != null && root.child('hosts').child(auth.uid).exists()",
+      "$tid": {
+        "name": {
+          ".write": "auth != null && newData.isString() && newData.val().length <= 30 && root.child('captains').child($tid).exists() && root.child('guests').child(root.child('captains').child($tid).val() + '').child('uid').val() === auth.uid"
+        }
+      }
+    },
+    "points": {
+      ".read": true,
+      ".write": "auth != null && root.child('hosts').child(auth.uid).exists()"
+    },
+    "guests": {
+      ".read": "auth != null",
+      ".write": "auth != null && root.child('hosts').child(auth.uid).exists()",
+      "$gid": {
+        ".write": "auth != null && (root.child('hosts').child(auth.uid).exists() || (!data.exists() && newData.child('uid').val() === auth.uid && newData.child('fromList').val() === false) || (data.exists() && (!data.child('uid').exists() || data.child('uid').val() === auth.uid) && newData.child('uid').val() === auth.uid && newData.child('name').val() === data.child('name').val() && newData.child('worlds').val() === data.child('worlds').val()))"
+      }
+    },
+    "state": {
+      ".read": true,
+      ".write": "auth != null && root.child('hosts').child(auth.uid).exists()"
+    },
+    "photos": {
+      ".read": "auth != null",
+      "$gid": {
+        ".write": "auth != null && (root.child('hosts').child(auth.uid).exists() || root.child('guests').child($gid).child('uid').val() === auth.uid)",
+        ".validate": "newData.child('data').isString() && newData.child('data').val().length < 60000"
+      }
+    },
+    "captains": {
+      ".read": "auth != null",
+      ".write": "auth != null && root.child('hosts').child(auth.uid).exists()"
+    },
+    "games": {
+      ".read": "auth != null",
+      ".write": "auth != null && root.child('hosts').child(auth.uid).exists()",
+      "emoji": {
+        "answers": {
+          "$round": {
+            "$team": {
+              ".write": "auth != null && root.child('state/activeGame').val() === 'emoji' && root.child('games/emoji/phase').val() === 'play' && root.child('guests').child(root.child('captains').child($team).val() + '').child('uid').val() === auth.uid",
+              ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 120"
+            }
+          }
+        }
+      },
+      "mimo": {
+        "answers": {
+          "$round": {
+            "$team": {
+              ".write": "auth != null && root.child('state/activeGame').val() === 'mimo' && root.child('games/mimo/phase').val() === 'play' && root.child('guests').child(root.child('captains').child($team).val() + '').child('uid').val() === auth.uid",
+              ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 200"
+            }
+          }
+        }
+      },
+      "disegno": {
+        "drawings": {
+          "$round": {
+            "$team": {
+              ".write": "auth != null && root.child('state/activeGame').val() === 'disegno' && root.child('games/disegno/phase').val() === 'play' && root.child('guests').child(root.child('games/disegno/roles').child($round).child($team).child('draw').val() + '').child('uid').val() === auth.uid",
+              ".validate": "newData.isString() && newData.val().length < 60000"
+            }
+          }
+        },
+        "answers": {
+          "$round": {
+            "$team": {
+              ".write": "auth != null && root.child('state/activeGame').val() === 'disegno' && root.child('games/disegno/phase').val() === 'play' && root.child('guests').child(root.child('captains').child($team).val() + '').child('uid').val() === auth.uid",
+              ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 120"
+            }
+          }
+        }
+      },
+      "chi": {
+        "guesses": {
+          "$round": {
+            "$gid": {
+              ".write": "auth != null && root.child('state/activeGame').val() === 'chi' && root.child('games/chi/phase').val() === 'play' && root.child('guests').child($gid).child('uid').val() === auth.uid",
+              ".validate": "newData.child('pick').isString()"
+            }
+          }
+        }
+      }
+    },
+    "transfers": {
+      ".read": "auth != null && root.child('hosts').child(auth.uid).exists()",
+      "$gid": {
+        ".write": "auth != null && root.child('hosts').child(auth.uid).exists() || (auth != null && newData.child('uid').val() === auth.uid && root.child('guests').child($gid).exists())"
+      }
+    }
+  }
+}
