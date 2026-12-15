@@ -15,6 +15,13 @@ export interface DisegnoRound {
   alts?: string[]
   svg: string // contenuto di un <svg viewBox="0 0 100 100">
   tips?: string[] // esempi di istruzioni (solo nel tutorial)
+  // secondo disegno dello stesso livello: va alle squadre 2 e 4, così squadre vicine non si copiano
+  pair?: { title: string; alts?: string[]; svg: string }
+}
+
+// disegno della squadra in questo round (squadre 1 e 3 il primo, 2 e 4 il secondo)
+export function drawingFor(round: DisegnoRound, teamIndex: number) {
+  return round.pair && teamIndex % 2 === 1 ? round.pair : round
 }
 
 export type DisegnoPhase = 'ready' | 'play' | 'check' | 'reveal' | 'done'
@@ -41,13 +48,14 @@ export const GUESS_BONUS = 2
 
 export const DISEGNO_RULES = [
   'Ogni round, per ogni squadra, una persona detta e una disegna. Cambiano da sole a ogni round.',
-  'Chi detta vede un disegno sul telefono e può dare solo istruzioni geometriche: linee, cerchi, rettangoli, dove e quanto grandi. Vietato dire cos’è!',
+  'Chi detta vede un disegno sul telefono e può usare solo parole geometriche: cerchio, quadrato, rettangolo, triangolo, linea, curva, righe, più dove e quanto grandi. Vietato nominare forme di oggetti (stella, cuore, bandiera…) e dire cos’è!',
+  'Squadre vicine hanno disegni diversi dello stesso livello: niente copiare.',
   'Chi disegna usa carta e penna e non sa cosa sta disegnando.',
   'Gli altri guardano solo il foglio della propria squadra, in silenzio, e il capitano scrive cosa secondo loro è.',
   'La regia vota il disegno da 0 a 4 e dà 2 punti in più se avete indovinato. Il primo round è un tutorial e non vale punti.',
 ]
 
-const DICT_RULE = 'Puoi solo dare istruzioni geometriche: linee, cerchi, rettangoli, dove metterli e quanto grandi. Vietato dire cos’è o a cosa assomiglia!'
+const DICT_RULE = 'Sì a: cerchio, quadrato, rettangolo, triangolo, linea, curva, righe, e dove e quanto grandi. No a: stella, cuore, bandiera o qualsiasi oggetto. Vietato dire cos’è o a cosa assomiglia!'
 
 // Disegni di prova per le demo (quelli veri sono nel database, sezione contenuti, mai nel codice pubblico)
 export const DEMO_DISEGNO_ROUNDS: DisegnoRound[] = [
@@ -61,8 +69,7 @@ export const DEMO_DISEGNO_ROUNDS: DisegnoRound[] = [
       '«In basso al centro del quadrato fai un rettangolo stretto e alto.»',
     ],
   },
-  { title: 'Un sole', alts: ['Sole'], svg: '<circle cx="50" cy="50" r="18"/><line x1="50" y1="10" x2="50" y2="24"/><line x1="50" y1="76" x2="50" y2="90"/><line x1="10" y1="50" x2="24" y2="50"/><line x1="76" y1="50" x2="90" y2="50"/>' },
-  { title: 'Un albero', alts: ['Albero'], svg: '<rect x="45" y="60" width="10" height="28"/><circle cx="50" cy="42" r="22"/>' },
+  { title: 'Un sole', alts: ['Sole'], svg: '<circle cx="50" cy="50" r="18"/><line x1="50" y1="10" x2="50" y2="24"/><line x1="50" y1="76" x2="50" y2="90"/><line x1="10" y1="50" x2="24" y2="50"/><line x1="76" y1="50" x2="90" y2="50"/>', pair: { title: 'Un albero', alts: ['Albero'], svg: '<rect x="45" y="60" width="10" height="28"/><circle cx="50" cy="42" r="22"/>' } },
 ]
 
 export function useDisegnoGame() {
@@ -125,9 +132,11 @@ export function DisegnoGuest({ me, myId, guests }: { me: Guest; myId: string; gu
   const left = useSecondsLeft(g?.phase === 'play' ? g.endsAt : undefined)
   const [text, setText] = useState('')
 
-  const round = g ? g.rounds[g.index] : undefined
   const teamId = me.teamId || ''
   const team = teams.find(([id]) => id === teamId)?.[1]
+  const teamIdx = Math.max(0, teams.findIndex(([id]) => id === teamId))
+  const baseRound = g ? g.rounds[g.index] : undefined
+  const round = baseRound && { ...baseRound, ...drawingFor(baseRound, teamIdx) }
   const role = g?.roles?.[g.index]?.[teamId]
   const isDict = role?.dict === myId
   const isDraw = role?.draw === myId
@@ -354,6 +363,12 @@ export function DisegnoScreen() {
                 <Picture svg={round.svg} />
                 <div className="screen-round">{round.title}</div>
               </div>
+              {round.pair && (
+                <div className="bozzetto-original">
+                  <Picture svg={round.pair.svg} />
+                  <div className="screen-round">{round.pair.title}</div>
+                </div>
+              )}
             </div>
           )}
           <ul className="screen-teams">
@@ -417,7 +432,11 @@ export function DisegnoHost({ guests }: { guests: Record<string, Guest> }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [left, g?.phase])
 
-  const shownGuess = (id: string) => (guessed[id] !== undefined ? guessed[id] : !!answers[id] && !!round && autoCheck(answers[id].text, { emoji: '', title: round.title, alts: round.alts }))
+  const drawOf = (id: string) => (round ? drawingFor(round, Math.max(0, teamIds.indexOf(id))) : undefined)
+  const shownGuess = (id: string) => {
+    const d = drawOf(id)
+    return guessed[id] !== undefined ? guessed[id] : !!answers[id] && !!d && autoCheck(answers[id].text, { emoji: '', title: d.title, alts: d.alts })
+  }
   const stop = async () => {
     if (!g) return
     const v: Record<string, boolean> = {}
@@ -464,8 +483,9 @@ export function DisegnoHost({ guests }: { guests: Record<string, Guest> }) {
           <ul className="bozzetto-list">
             {DEFAULT_DISEGNO_ROUNDS.map((r, i) => (
               <li key={r.title} className={i >= count ? 'off' : ''}>
-                <Picture svg={r.svg} className="tiny" /> {i === 0 ? 'Tutorial: ' : ''}
+                <Picture svg={r.svg} className="tiny" /> {r.pair && <Picture svg={r.pair.svg} className="tiny" />} {i === 0 ? 'Tutorial: ' : ''}
                 {r.title}
+                {r.pair ? ` / ${r.pair.title}` : ''}
               </li>
             ))}
           </ul>
@@ -495,7 +515,11 @@ export function DisegnoHost({ guests }: { guests: Record<string, Guest> }) {
         {round && g.phase !== 'done' && (
           <div className="bozzetto-host-head">
             <Picture svg={round.svg} className="tiny" />
-            <h2>{round.title}</h2>
+            {round.pair && <Picture svg={round.pair.svg} className="tiny" />}
+            <h2>
+              {round.title}
+              {round.pair ? ` / ${round.pair.title}` : ''}
+            </h2>
           </div>
         )}
 
@@ -556,7 +580,10 @@ export function DisegnoHost({ guests }: { guests: Record<string, Guest> }) {
               {teams.map(([id, t]) => (
                 <li key={id} style={{ ['--team' as string]: t.color }}>
                   <div className="bozzetto-host-info">
-                    <span className="name">{t.name}</span>
+                    <span className="name">
+                      {t.name}
+                      {round?.pair ? <span className="muted"> · {drawOf(id)?.title}</span> : null}
+                    </span>
                     <span className="ans">{answers[id]?.text || '—'}</span>
                     <div className="row">
                       <select className="input score-select" value={votes[id] ?? 0} disabled={g.phase === 'reveal'} onChange={(e) => db.set(`${DISEGNO_PATH}/votes/${g.index}/${id}`, Number(e.target.value))}>
