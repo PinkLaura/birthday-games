@@ -174,7 +174,8 @@ export function ChiGuest({ me, myId, guests }: { me: Guest; myId: string; guests
       </GameShell>
     )
 
-  const pick = (gid: string) => left && db.set(`${CHI_PATH}/guesses/${g.index}/${myId}`, { pick: gid, at: Date.now() })
+  // si invia al tocco, una volta sola (Laura)
+  const pick = (gid: string) => left && !mine && db.set(`${CHI_PATH}/guesses/${g.index}/${myId}`, { pick: gid, at: Date.now() })
   return (
     <GameShell>
       {head}
@@ -183,10 +184,10 @@ export function ChiGuest({ me, myId, guests }: { me: Guest; myId: string; guests
       <p className="game-question">Chi l’ha scritto?</p>
       <div className="chi-options">
         {round.options.map((gid) => (
-          <Option key={gid} gid={gid} guests={guests} on={mine?.pick === gid} disabled={!left} onClick={() => pick(gid)} />
+          <Option key={gid} gid={gid} guests={guests} on={mine?.pick === gid} disabled={!left || (!!mine && mine.pick !== gid)} onClick={() => pick(gid)} />
         ))}
       </div>
-      {mine && <p className="muted">Puoi cambiare idea fino allo scadere.</p>}
+      {mine && <p className="muted">Risposta inviata: {guests[mine.pick]?.name}.</p>}
     </GameShell>
   )
 }
@@ -265,6 +266,14 @@ export function ChiHost({ guests }: { guests: Record<string, Guest> }) {
     if (g?.phase === 'play' && g.endsAt && left === 0 && Date.now() >= g.endsAt) stop()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [left, g?.phase])
+
+  // se hanno risposto tutti (autore escluso), il tempo finisce prima
+  const expected = round ? present(guests).filter(([gid]) => gid !== round.author).length : 0
+  const answeredCount = Object.keys(guesses).filter((gid) => gid !== round?.author).length
+  useEffect(() => {
+    if (g?.phase === 'play' && expected > 0 && answeredCount >= expected) stop()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [answeredCount, expected, g?.phase])
 
   const stop = () => db.update(CHI_PATH, { phase: 'check', endsAt: null })
   const start = async () => {
