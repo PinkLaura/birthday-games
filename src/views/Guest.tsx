@@ -252,9 +252,30 @@ function BottomNav({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
   )
 }
 
+// Festa: sabato 19 dicembre 2026, 19:00-23:30 ora italiana (18:00-22:30 UTC).
+function calendarLinks(location: string) {
+  const title = 'Laura turns 29'
+  const details = 'Il compleanno di Laura. Dress code: indossa quella cosa nell\'armadio che non hai mai occasione di mettere. https://pinklaura.github.io/birthday-games/'
+  const start = '20261219T180000Z'
+  const end = '20261219T223000Z'
+  const google =
+    'https://calendar.google.com/calendar/render?action=TEMPLATE' +
+    `&text=${encodeURIComponent(title)}&dates=${start}/${end}` +
+    `&details=${encodeURIComponent(details)}&location=${encodeURIComponent(location)}`
+  const esc = (t: string) => t.replace(/[\\;,]/g, (m) => '\\' + m)
+  const ics = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//birthday-games//IT', 'BEGIN:VEVENT',
+    'UID:laura-turns-29@birthday-games', `DTSTAMP:${start}`, `DTSTART:${start}`, `DTEND:${end}`,
+    `SUMMARY:${esc(title)}`, `DESCRIPTION:${esc(details)}`, `LOCATION:${esc(location)}`,
+    'END:VEVENT', 'END:VCALENDAR',
+  ].join('\r\n')
+  return { google, ics: 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics) }
+}
+
 function InfoPage({ billboard }: { billboard: React.ReactNode }) {
   const c = useConfig()
   const maps = c.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address)}` : null
+  const cal = calendarLinks(c.place ? `${c.place}, ${c.address}` : c.address)
   return (
     <>
       <section className="page-section arrive">
@@ -266,6 +287,10 @@ function InfoPage({ billboard }: { billboard: React.ReactNode }) {
               {c.when}
               <br />
               <span className="muted">Il compleanno di Laura è il 20, ma si festeggia il&nbsp;19.</span>
+              <br />
+              <a href={cal.google} target="_blank" rel="noreferrer">Aggiungi a Google Calendar</a>
+              {' · '}
+              <a href={cal.ics} download="laura-turns-29.ics">Apple / Outlook</a>
             </dd>
           </div>
           <div>
