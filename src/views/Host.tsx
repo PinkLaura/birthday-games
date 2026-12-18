@@ -713,7 +713,8 @@ function ContentCard() {
     try {
       const c = JSON.parse(await f.text()) as Content
       if (!c || (!c.guests && !c.emoji && !c.mimo && !c.disegno)) throw new Error('vuoto')
-      await db.set('content', c)
+      // update: tiene ciò che si scrive in regia (es. gli aneddoti su Laura in content/chiLaura)
+      await db.update('content', c as Record<string, unknown>)
       setMsg('Fatto: contenuti caricati.')
     } catch (e) {
       setMsg(String(e).includes('PERMISSION') ? 'Il database rifiuta: prima incolla le regole nuove in Firebase.' : 'Questo file non va bene: usa quello che ti ho mandato (contenuti.json).')
@@ -846,8 +847,8 @@ function Games({ guests }: { guests: Record<string, Guest> }) {
         <div className="eyebrow col-title">Giochi</div>
         <EmojiHost guests={guests} />
         <MimoHost guests={guests} />
-        <ChiHost guests={guests} />
         <DisegnoHost guests={guests} />
+        <ChiHost guests={guests} />
       </div>
     </div>
   )

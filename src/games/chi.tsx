@@ -56,13 +56,23 @@ function shuffle<T>(a: T[]) {
 // Chi può comparire fra le opzioni: ha ritirato il biglietto e non ha detto di no.
 const present = (guests: Record<string, Guest>) => Object.entries(guests).filter(([, g]) => g.uid && g.attending !== 'no')
 
-export function buildRounds(guests: Record<string, Guest>, authors: string[]): ChiRound[] {
+// Laura non è fra gli invitati: compare come opzione "finta" (a volte anche quando non è lei)
+// e con i suoi aneddoti, che scrive in regia (content/chiLaura, letto solo dalla regia).
+export const LAURA_ID = 'laura-festeggiata'
+export const withLaura = (guests: Record<string, Guest>): Record<string, Guest> => ({ ...guests, [LAURA_ID]: { name: 'Laura', emoji: '👑' } as Guest })
+const LAURA_DECOY = 0.3
+
+export function buildRounds(guests: Record<string, Guest>, authors: string[], laura: string[] = []): ChiRound[] {
   const pool = present(guests).map(([gid]) => gid)
-  return shuffle(authors).map((author) => ({
-    author,
-    text: guests[author]?.answers?.aneddoto?.trim() || '',
-    options: shuffle([author, ...shuffle(pool.filter((x) => x !== author)).slice(0, 3)]),
-  }))
+  const decoys = (author: string) => {
+    const others = shuffle(pool.filter((x) => x !== author))
+    return author !== LAURA_ID && Math.random() < LAURA_DECOY ? [LAURA_ID, ...others.slice(0, 2)] : others.slice(0, 3)
+  }
+  const items = [
+    ...authors.map((author) => ({ author, text: guests[author]?.answers?.aneddoto?.trim() || '' })),
+    ...laura.map((text) => ({ author: LAURA_ID, text: text.trim() })),
+  ].filter((x) => x.text)
+  return shuffle(items).map((x) => ({ ...x, options: shuffle([x.author, ...decoys(x.author)]) }))
 }
 
 function Option({ gid, guests, on, onClick, disabled, state, size = 44 }: { gid: string; guests: Record<string, Guest>; on?: boolean; onClick?: () => void; disabled?: boolean; state?: 'ok' | 'ko' | ''; size?: number }) {
@@ -78,7 +88,8 @@ function Option({ gid, guests, on, onClick, disabled, state, size = 44 }: { gid:
 // TELEFONO
 // ===========================================================================
 
-export function ChiGuest({ me, myId, guests }: { me: Guest; myId: string; guests: Record<string, Guest> }) {
+export function ChiGuest({ me, myId, guests: realGuests }: { me: Guest; myId: string; guests: Record<string, Guest> }) {
+  const guests = withLaura(realGuests)
   const db = useDb()!
   const g = useChiGame()
   const teams = useTeams()
@@ -198,7 +209,7 @@ export function ChiGuest({ me, myId, guests }: { me: Guest; myId: string; guests
 
 export function ChiScreen() {
   const g = useChiGame()
-  const guests = useGuests() || {}
+  const guests = withLaura(useGuests() || {})
   if (!g) return null
   const round = g.rounds[g.index]
   const guesses = g.guesses?.[g.index] || {}
@@ -248,7 +259,11 @@ export function ChiScreen() {
 // REGIA
 // ===========================================================================
 
-export function ChiHost({ guests }: { guests: Record<string, Guest> }) {
+export function ChiHost({ guests: realGuests }: { guests: Record<string, Guest> }) {
+  const guests = withLaura(realGuests)
+  const lauraAll = useValue<string[]>('content/chiLaura') || []
+  const [lauraDraft, setLauraDraft] = useState('')
+  const saveLaura = (list: string[]) => db.set('content/chiLaura', list.length ? list : null)
   const db = useDb()!
   const g = useChiGame()
   const teams = useTeams()
@@ -278,8 +293,9 @@ export function ChiHost({ guests }: { guests: Record<string, Guest> }) {
   const stop = () => db.update(CHI_PATH, { phase: 'check', endsAt: null })
   const start = async () => {
     const authors = withStory.map(([gid]) => gid).filter((gid) => !skip[gid])
-    if (!authors.length) return
-    await db.set(CHI_PATH, { rounds: buildRounds(guests, authors), index: 0, phase: 'ready', seconds, pts } satisfies ChiState)
+    const laura = lauraAll.filter((_, i) => !skip['laura:' + i])
+    if (!authors.length && !laura.length) return
+    await db.set(CHI_PATH, { rounds: buildRounds(realGuests, authors, laura), index: 0, phase: 'ready', seconds, pts } satisfies ChiState)
     await db.set('state/activeGame', CHI_GAME)
   }
   const play = () => db.update(CHI_PATH, { phase: 'play', endsAt: Date.now() + (g?.seconds || seconds) * 1000 })
@@ -309,7 +325,7 @@ export function ChiHost({ guests }: { guests: Record<string, Guest> }) {
       <section className="card game-setup">
         <h2>🤫 {NAME}</h2>
         <p className="muted">
-          L’aneddoto di un ospite sul proiettore, ognuno indovina chi l’ha scritto. {withStory.length - Object.values(skip).filter(Boolean).length} aneddoti pronti.
+          L’aneddoto di un ospite sul proiettore, ognuno indovina chi l’ha scritto. {withStory.length + lauraAll.length - Object.values(skip).filter(Boolean).length} aneddoti pronti{lauraAll.length ? ` (${lauraAll.length} su Laura)` : ''}.
         </p>
         <details>
           <summary>✎ Scegli aneddoti, tempo e punti</summary>
@@ -322,6 +338,30 @@ export function ChiHost({ guests }: { guests: Record<string, Guest> }) {
               </li>
             ))}
           </ul>
+          <div className="label">Aneddoti su Laura (la risposta giusta è Laura)</div>
+          <ul className="chi-pick">
+            {lauraAll.map((t, i) => (
+              <li key={i}>
+                <label>
+                  <input type="checkbox" checked={!skip['laura:' + i]} onChange={() => setSkip({ ...skip, ['laura:' + i]: !skip['laura:' + i] })} /> <strong>Laura</strong>: {t}
+                </label>{' '}
+                <button className="btn link" onClick={() => saveLaura(lauraAll.filter((_, j) => j !== i))}>✕</button>
+              </li>
+            ))}
+          </ul>
+          <div className="search-row">
+            <input className="input" placeholder="Scrivi un aneddoto su di te" value={lauraDraft} onChange={(e) => setLauraDraft(e.target.value)} />
+            <button
+              className="btn ghost"
+              disabled={!lauraDraft.trim()}
+              onClick={async () => {
+                await saveLaura([...lauraAll, lauraDraft.trim()])
+                setLauraDraft('')
+              }}
+            >
+              Aggiungi
+            </button>
+          </div>
           <label className="label">
             Secondi per round{' '}
             <input className="input small" type="number" min={10} max={120} step={5} value={seconds} onChange={(e) => setSeconds(Number(e.target.value) || 20)} />
@@ -331,10 +371,10 @@ export function ChiHost({ guests }: { guests: Record<string, Guest> }) {
             <input className="input small" type="number" min={0.1} max={5} step={0.1} value={pts} onChange={(e) => setPts(Number(e.target.value) || 0.5)} />
           </label>
         </details>
-        <button className="btn primary" onClick={start} disabled={!!active || !withStory.length}>
+        <button className="btn primary" onClick={start} disabled={!!active || (!withStory.length && !lauraAll.length)}>
           Avvia {NAME}
         </button>
-        {!withStory.length && <p className="muted">Nessun ospite presente ha ancora scritto l’aneddoto.</p>}
+        {!withStory.length && !lauraAll.length && <p className="muted">Nessun ospite presente ha ancora scritto l’aneddoto.</p>}
       </section>
     )
 
