@@ -5,7 +5,8 @@ import { CHI_GAME, ChiScreen } from '../games/chi'
 import { DISEGNO_GAME, DisegnoScreen } from '../games/disegno'
 import Avatar from '../Avatar'
 import Podium from './Podium'
-import { fmtPts, guestUrl, useBoardHidden, useFinale, totals, useConfig, useTeams, useValue, type PointEntry, useGuests } from '../model'
+import { FinaleConfetti, FinaleCountdown } from './FinaleCountdown'
+import { fmtPts, guestUrl, useBoardHidden, useFinale, totals, useConfig, useTeams, useValue, type PointEntry, useGuests, useFinaleCountdown } from '../model'
 
 export default function ScreenView() {
   const config = useConfig()
@@ -20,12 +21,20 @@ export default function ScreenView() {
   const arrived = Object.values(guests).filter((g) => g.uid && g.attending !== 'no')
   const revealed = !!useValue<boolean>('state/teamsRevealed')
   const activeGame = useValue<string>('state/activeGame')
+  const countdown = useFinaleCountdown()
+  if (countdown !== null)
+    return (
+      <div className="screen finale-screen">
+        <FinaleCountdown left={countdown} big />
+      </div>
+    )
   if (finale)
     return (
       <div className="screen finale-screen">
+        <FinaleConfetti />
         <div className="eyebrow">{config.eventName}</div>
         <h1 className="title-xl">Il gran finale</h1>
-        <Podium big />
+        <Podium big reveal />
       </div>
     )
   if (activeGame === EMOJI_GAME) return <EmojiScreen />

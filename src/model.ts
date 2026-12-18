@@ -108,6 +108,26 @@ export const fmtPts = (n: number) => String(Math.round((n || 0) * 100) / 100).re
 export const useFinale = () => !!useValue<boolean>('state/finale')
 export const useBoardHidden = () => !!useValue<boolean>('state/boardHidden')
 
+// Fine dei giochi: la regia scrive state/finaleCountdown (ora di partenza), telefoni e proiettore contano 10 secondi,
+// poi la regia accende state/finale (podio). Ritorna i secondi che mancano, o null se non c'è conto alla rovescia.
+export const FINALE_SECONDS = 10
+export function useFinaleCountdown(): number | null {
+  const token = useValue<number>('state/finaleCountdown')
+  const finale = useFinale()
+  const [left, setLeft] = useState<number | null>(null)
+  useEffect(() => {
+    if (!token || finale) return setLeft(null)
+    // orologi diversi: se lo scarto è strano si parte da 10
+    const lag = (Date.now() - token) / 1000
+    const start = Date.now() - (lag >= 0 && lag < FINALE_SECONDS ? lag * 1000 : 0)
+    const tick = () => setLeft(Math.max(0, Math.ceil(FINALE_SECONDS - (Date.now() - start) / 1000)))
+    tick()
+    const t = setInterval(tick, 200)
+    return () => clearInterval(t)
+  }, [token, finale])
+  return left
+}
+
 export function totals(points: Record<string, PointEntry> | null | undefined): Record<string, number> {
   const t: Record<string, number> = {}
   Object.values(points || {}).forEach((p) => (t[p.teamId] = (t[p.teamId] || 0) + p.pts))

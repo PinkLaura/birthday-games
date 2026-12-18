@@ -7,9 +7,10 @@ import { CHI_GAME, ChiGuest, useChiGame } from '../games/chi'
 import { DISEGNO_GAME, DisegnoGuest, useDisegnoGame } from '../games/disegno'
 import GameRecap from '../games/Recap'
 import Podium from './Podium'
+import { FinaleConfetti, FinaleCountdown } from './FinaleCountdown'
 import TeamMembers, { teamMembers } from './TeamMembers'
 import Avatar, { PROPS, PhotoView, randomEmoji, shrinkPhoto } from '../Avatar'
-import { DEFAULT_TEAMS, useFinale, useBoardHidden, ATTENDING_LABEL, QUESTIONS, fmtPts, smallestTeam, totals, useConfig, useDb, useTeams, useValue, type Guest, type PointEntry, useGuests, worldsOf } from '../model'
+import { DEFAULT_TEAMS, useFinale, useBoardHidden, ATTENDING_LABEL, QUESTIONS, fmtPts, smallestTeam, totals, useConfig, useDb, useTeams, useValue, type Guest, type PointEntry, useGuests, worldsOf, useFinaleCountdown } from '../model'
 
 const MY_KEY = MY_GUEST_KEY
 
@@ -47,6 +48,16 @@ export default function GuestView() {
       setMission('recap:' + prev)
     }
   }, [activeGame])
+
+  // Fine dei giochi: conto alla rovescia a tutto schermo, poi tutti su "Si va in scena" con il podio.
+  const countdown = useFinaleCountdown()
+  const finaleOn = useFinale()
+  useEffect(() => {
+    if (countdown === null && !finaleOn) return
+    setTab('scena')
+    setMission(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [countdown === null, finaleOn])
 
   // Dentro una missione: pagina a sé, senza sipario né navbar.
   const inGame = !!activeGame && !outOfGame
@@ -146,6 +157,8 @@ export default function GuestView() {
         {!me && <div className="phone">{billboard}</div>}
       </div>
     )
+
+  if (me && countdown !== null) return <FinaleCountdown left={countdown} />
 
   if (inGame && (activeGame === EMOJI_GAME || activeGame === MIMO_GAME || activeGame === CHI_GAME || activeGame === DISEGNO_GAME))
     return (
@@ -360,6 +373,7 @@ function Stage({ me, myId, guests, tasks }: { me: Guest; myId: string; guests: R
     )
   return (
     <>
+      {finale && <FinaleConfetti />}
       <section className="page-section board poster-wrap" aria-label="Il cartellone">
         <div role="button" tabIndex={0} className={`flip ${flipped ? 'flipped' : ''}`} onClick={() => setFlipped(!flipped)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setFlipped(!flipped)} aria-label={flipped ? 'Torna al cartellone' : 'Gira il cartellone: la tua squadra'}>
           <div className="flip-inner">
@@ -375,7 +389,7 @@ function Stage({ me, myId, guests, tasks }: { me: Guest; myId: string; guests: R
               <h2 className="poster-title board-title">{finale ? 'Il gran finale' : 'Il cartellone'}</h2>
               <Star size={16} />
             </div>
-            {finale && <Podium myTeam={me.teamId} />}
+            {finale && <Podium myTeam={me.teamId} reveal />}
             {hidden && <p className="board-hidden">I punti sono nascosti fino al gran finale.</p>}
             {!hidden && !finale && <ol className="poster-rank">
               {ranked.map(([id, team], i) => (

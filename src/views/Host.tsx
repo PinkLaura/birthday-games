@@ -19,6 +19,7 @@ import {
   QUESTIONS,
   useBoardHidden,
   useFinale,
+  FINALE_SECONDS,
 } from '../model'
 import { EMBED } from '../db'
 import { EMOJI_GAME, EmojiHost, GAME_NAMES, isGameReason } from '../games/emoji'
@@ -184,6 +185,17 @@ export default function HostView() {
     }
     if (JSON.stringify(avoid) !== JSON.stringify(salaAvoidNow || {})) db.set('state/salaAvoid', avoid)
   }, [db, authorized, guestsAll, salaRules, salaAvoidNow])
+
+  // Fine dei giochi: finiti i 10 secondi, la regia accende il podio.
+  const finaleToken = useValue<number>('state/finaleCountdown')
+  useEffect(() => {
+    if (!db || !authorized || !finaleToken) return
+    const t = setTimeout(async () => {
+      await db.set('state/finale', true)
+      await db.remove('state/finaleCountdown')
+    }, Math.max(0, finaleToken + FINALE_SECONDS * 1000 + 400 - Date.now()))
+    return () => clearTimeout(t)
+  }, [db, authorized, finaleToken])
 
   // Alla prima apertura della regia, scrive le squadre di default.
   useEffect(() => {
@@ -750,7 +762,7 @@ function Settings() {
 
   const resetGames = async () => {
     if (!confirm('Azzero tutti i giochi? Spariscono punti, risposte dei giochi e giochi finiti (anche il round di prova). Ospiti, squadre, capitani, biglietti, foto e risposte alle domande restano.')) return
-    for (const path of ['games', 'points', 'state/activeGame', 'state/finale', 'state/boardHidden', 'state/teamNamed', 'state/salaPaid']) await db.remove(path)
+    for (const path of ['games', 'points', 'state/activeGame', 'state/finale', 'state/finaleCountdown', 'state/boardHidden', 'state/teamNamed', 'state/salaPaid']) await db.remove(path)
     await db.set('state/started', false)
     alert('Fatto: giochi azzerati e pagina Si va in scena spenta.')
   }
@@ -847,6 +859,7 @@ function Missions({ guests }: { guests: Record<string, Guest> }) {
   const locked = !!useValue<boolean>('state/rsvpLocked')
   const started = !!useValue<boolean>('state/started')
   const finale = useFinale()
+  const countdown = useValue<number>('state/finaleCountdown')
   const people = Object.values(guests).filter((g) => g.uid && g.attending !== 'no')
   return (
     <>
@@ -857,18 +870,22 @@ function Missions({ guests }: { guests: Record<string, Guest> }) {
           {started ? 'Spegni la pagina Si va in scena' : 'Si va in scena: accendi la festa'}
         </button>
         <hr />
-        <p className="muted">{finale ? 'Telefoni e proiettore mostrano il podio con il trofeo.' : 'A fine serata: chiude il gioco in corso e mostra il podio a tutti.'}</p>
+        <p className="muted">{finale ? 'Telefoni e proiettore mostrano il podio con il trofeo.' : countdown ? 'Conto alla rovescia in corso su telefoni e proiettore…' : 'A fine serata: chiude il gioco in corso, 10 secondi di conto alla rovescia su telefoni e proiettore, poi podio con coriandoli.'}</p>
         <button
           className={`btn ${finale ? 'ghost' : 'primary'}`}
           onClick={async () => {
-            if (finale) return db.set('state/finale', false)
-            if (!confirm('Terminare tutti i giochi e mostrare il podio?')) return
+            if (finale || countdown) {
+              await db.remove('state/finaleCountdown')
+              return db.set('state/finale', false)
+            }
+            if (!confirm('Fine dei giochi? Parte il conto alla rovescia di 10 secondi, poi tutti vedono la classifica finale.')) return
             await db.set('state/activeGame', null)
             await db.set('state/started', true)
-            await db.set('state/finale', true)
+            await db.set('state/boardHidden', false)
+            await db.set('state/finaleCountdown', Date.now())
           }}
         >
-          {finale ? 'Torna al cartellone' : '🏆 Termina tutti i giochi: mostra il podio'}
+          {finale ? 'Torna al cartellone' : countdown ? 'Annulla il conto alla rovescia' : '🏆 Fine dei giochi: conto alla rovescia e podio'}
         </button>
         <hr />
         <p className="muted">{locked ? 'Gli ospiti non possono più cambiare presenza, posto letto e note.' : 'Gli ospiti possono ancora cambiare presenza, posto letto e note.'}</p>

@@ -1,7 +1,7 @@
 import { fmtPts, totals, useTeams, useValue, type PointEntry } from '../model'
 
 // Podio finale: 2° a sinistra, 1° al centro più alto, 3° a destra; gli altri sotto.
-export default function Podium({ myTeam, big }: { myTeam?: string | null; big?: boolean }) {
+export default function Podium({ myTeam, big, reveal }: { myTeam?: string | null; big?: boolean; reveal?: boolean }) {
   const teams = useTeams()
   const points = useValue<Record<string, PointEntry>>('points')
   const t = totals(points)
@@ -10,7 +10,7 @@ export default function Podium({ myTeam, big }: { myTeam?: string | null; big?: 
   const order = [top[1], top[0], top[2]].filter(Boolean)
   const rest = ranked.slice(3)
   return (
-    <div className={`podium ${big ? 'big' : ''}`}>
+    <div className={`podium ${big ? 'big' : ''} ${reveal ? 'reveal' : ''}`}>
       <div className="podium-trophy" aria-hidden="true">🏆</div>
       <div className="podium-steps">
         {order.map(([id, team]) => {
