@@ -893,12 +893,23 @@ function Rsvp({ id, me, first, onDone }: { id: string; me: Guest; first?: boolea
 // L'aneddoto resta per il gioco "Chi l'ha detto?". 1 punto alla squadra per ogni risposta giusta (lo dà la regia).
 export const SALA_COUNT = 3
 export const SALA_KEYS = ['ricordo', 'outfit', 'origine']
-function pickSala(myId: string, guests: Record<string, Guest>) {
-  const pool = Object.entries(guests).filter(([gid, g]) => gid !== myId && g.uid && g.attending !== 'no' && SALA_KEYS.some((k) => g.answers?.[k]?.trim()))
-  // a caso, preferendo persone di altre squadre
+// Va bene come autore per me? Mai chi è nelle mie regole "separati"; di preferenza un mondo diverso dal mio.
+function salaOk(myId: string, gid: string, avoid: Record<string, Record<string, boolean>> | null) {
+  return gid !== myId && !avoid?.[myId]?.[gid] && !avoid?.[gid]?.[myId]
+}
+function otherWorld(me: Guest | undefined, g: Guest) {
+  const mine = me ? worldsOf(me) : []
+  return !mine.length || !worldsOf(g).some((w) => mine.includes(w))
+}
+function pickSala(myId: string, guests: Record<string, Guest>, avoid: Record<string, Record<string, boolean>> | null, exclude: Set<string>) {
   const me = guests[myId]
-  pool.sort(() => Math.random() - 0.5).sort((a, b) => Number(a[1].teamId === me?.teamId) - Number(b[1].teamId === me?.teamId))
-  return pool.slice(0, SALA_COUNT).map(([gid, g]) => {
+  const pool = Object.entries(guests).filter(
+    ([gid, g]) => !exclude.has(gid) && salaOk(myId, gid, avoid) && g.uid && g.attending !== 'no' && SALA_KEYS.some((k) => g.answers?.[k]?.trim()),
+  )
+  // a caso: prima mondi diversi dal mio, poi altre squadre (se di altri mondi non ce n'è abbastanza, si completa col mio)
+  const rank = (g: Guest) => (otherWorld(me, g) ? 0 : 2) + (g.teamId === me?.teamId ? 1 : 0)
+  pool.sort(() => Math.random() - 0.5).sort((a, b) => rank(a[1]) - rank(b[1]))
+  return pool.map(([gid, g]) => {
     const keys = SALA_KEYS.filter((k) => g.answers?.[k]?.trim())
     return { author: gid, key: keys[Math.floor(Math.random() * keys.length)] }
   })
@@ -909,14 +920,32 @@ function SalaMission({ id, me, guests, onDone }: { id: string; me: Guest; guests
   const items = me.sala?.items || []
   const picks = me.sala?.picks || {}
   const [draft, setDraft] = useState<Record<number, string>>({})
-  // le 3 risposte si scelgono la prima volta che si apre (e si completano se prima erano meno di 3)
+  const avoid = useValue<Record<string, Record<string, boolean>>>('state/salaAvoid')
+  // le 3 risposte si scelgono la prima volta che si apre (e si completano se prima erano meno di 3).
+  // Una risposta non ancora indovinata che ora va contro le regole (separati, stesso mondo) viene sostituita.
   useEffect(() => {
-    if (items.length >= SALA_COUNT) return
+    if (avoid === undefined) return
+    const me = guests[id]
+    const bad = (it: { author: string }, i: number) => !picks[i] && (!salaOk(id, it.author, avoid) || (guests[it.author] && !otherWorld(me, guests[it.author])))
     const have = new Set(items.map((x) => x.author))
-    const more = pickSala(id, guests).filter((x) => !have.has(x.author)).slice(0, SALA_COUNT - items.length)
-    if (more.length) db.set(`guests/${id}/sala/items`, [...items, ...more])
+    const fresh = pickSala(id, guests, avoid, have)
+    const take = (cond: (x: { author: string }) => boolean) => {
+      const i = fresh.findIndex(cond)
+      return i < 0 ? null : fresh.splice(i, 1)[0]
+    }
+    let changed = false
+    const kept = items.map((it, i) => {
+      if (!bad(it, i)) return it
+      // chi è nelle regole "separati" va cambiato con chiunque; uno dello stesso mondo solo con uno di un altro mondo
+      const swap = salaOk(id, it.author, avoid) ? take((x) => otherWorld(me, guests[x.author])) : take(() => true)
+      if (!swap) return it
+      changed = true
+      return swap
+    })
+    const more = fresh.slice(0, Math.max(0, SALA_COUNT - kept.length))
+    if (changed || more.length) db.set(`guests/${id}/sala/items`, [...kept, ...more])
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items.length])
+  }, [items.length, avoid, Object.keys(guests).length])
   const people = Object.entries(guests)
     .filter(([gid, g]) => gid !== id && g.attending !== 'no')
     .sort((a, b) => a[1].name.localeCompare(b[1].name))
@@ -931,6 +960,7 @@ function SalaMission({ id, me, guests, onDone }: { id: string; me: Guest; guests
       <p className="muted">Chi ha scritto queste risposte? Gira per la sala, fai domande, poi scegli il nome. Ogni risposta giusta vale 1 punto per la tua squadra.</p>
       {items.length === 0 && <p className="muted">Ancora poche risposte in giro: riprova tra poco.</p>}
       {items.map((it, i) => {
+        if (!picks[i] && !salaOk(id, it.author, avoid ?? null)) return null
         const a = guests[it.author]
         const pick = picks[i]
         return (

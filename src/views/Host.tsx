@@ -168,6 +168,23 @@ export default function HostView() {
     }
   }, [db, authorized, guestsAll])
 
+  // Chi è chi in sala: chi non può stare in squadra insieme (regole "separati") non riceve le risposte dell'altro.
+  // La regia scrive la mappa per id in state/salaAvoid (i contenuti segreti non sono leggibili dagli ospiti).
+  const salaRules = useContent()?.guests?.teamRules
+  const salaAvoidNow = useValue<Record<string, Record<string, boolean>>>('state/salaAvoid')
+  useEffect(() => {
+    if (!db || !authorized || !guestsAll || !salaRules || salaAvoidNow === undefined) return
+    const key = (n: string) => n.trim().toLowerCase().replace(/\s+/g, ' ')
+    const byName: Record<string, string> = {}
+    Object.entries(guestsAll).forEach(([id, g]) => (byName[key(g.name)] = id))
+    const avoid: Record<string, Record<string, boolean>> = {}
+    for (const grp of salaRules.apart || []) {
+      const ids = grp.map((n) => byName[key(n)]).filter(Boolean)
+      ids.forEach((a) => ids.forEach((b) => a !== b && ((avoid[a] ||= {})[b] = true)))
+    }
+    if (JSON.stringify(avoid) !== JSON.stringify(salaAvoidNow || {})) db.set('state/salaAvoid', avoid)
+  }, [db, authorized, guestsAll, salaRules, salaAvoidNow])
+
   // Alla prima apertura della regia, scrive le squadre di default.
   useEffect(() => {
     if (db && authorized && teamsRaw === null) db.set('teams', DEFAULT_TEAMS)
