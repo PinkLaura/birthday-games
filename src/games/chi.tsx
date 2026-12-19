@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import RulesButton from './Rules'
-import { GameShell, ResultBlock, TimerArc, WaitVerdict, useSecondsLeft } from './emoji'
+import { GameShell, ResultBlock, TimerArc, WaitVerdict, practiceLabel, useSecondsLeft } from './emoji'
 import Avatar from '../Avatar'
 import { fmtPts, useDb, useGuests, useTeams, useValue, type Guest } from '../model'
 
@@ -13,6 +13,7 @@ export interface ChiRound {
   author: string
   text: string
   options: string[]
+  practice?: boolean
 }
 
 export type ChiPhase = 'ready' | 'play' | 'check' | 'reveal' | 'done'
@@ -37,6 +38,7 @@ export const CHI_RULES = [
   'Ognuno gioca per sé: sul telefono scegli chi l’ha scritto fra 4 nomi. Puoi cambiare idea fino allo scadere.',
   'Chi l’ha scritto non risponde e resta zitto, senza farsi scoprire!',
   'Ogni risposta giusta porta una frazione di punto alla tua squadra.',
+  'Il primo round è di prova e non vale punti.',
 ]
 
 export function useChiGame() {
@@ -59,8 +61,15 @@ const present = (guests: Record<string, Guest>) => Object.entries(guests).filter
 // Laura non è fra gli invitati: compare come opzione "finta" (a volte anche quando non è lei)
 // e con i suoi aneddoti, che scrive in regia (content/chiLaura, letto solo dalla regia).
 export const LAURA_ID = 'laura-festeggiata'
-export const withLaura = (guests: Record<string, Guest>): Record<string, Guest> => ({ ...guests, [LAURA_ID]: { name: 'Laura', emoji: '👑' } as Guest })
+export const withLaura = (guests: Record<string, Guest>): Record<string, Guest> => ({ ...guests, [LAURA_ID]: { name: 'Laura', emoji: '🎂' } as Guest })
 const LAURA_DECOY = 0.3
+
+// Round di prova (sempre il primo, non vale punti): la risposta è Laura.
+export const CHI_PRACTICE_TEXT = 'Domani compio 29 anni e stasera vi ho invitati tutti qui.'
+export function practiceRound(guests: Record<string, Guest>): ChiRound {
+  const others = shuffle(present(guests).map(([gid]) => gid)).slice(0, 3)
+  return { author: LAURA_ID, text: CHI_PRACTICE_TEXT, options: shuffle([LAURA_ID, ...others]), practice: true }
+}
 
 export function buildRounds(guests: Record<string, Guest>, authors: string[], laura: string[] = []): ChiRound[] {
   const pool = present(guests).map(([gid]) => gid)
@@ -109,7 +118,7 @@ export function ChiGuest({ me, myId, guests: realGuests }: { me: Guest; myId: st
   const head = (
     <div className="game-head">
       <span className="eyebrow">
-        {NAME} · Round {g.index + 1} di {g.rounds.length}
+        {NAME} · {practiceLabel(g.rounds, g.index)}
       </span>
       <span className="game-head-right">
         {team && (
@@ -165,7 +174,11 @@ export function ChiGuest({ me, myId, guests: realGuests }: { me: Guest; myId: st
         ) : (
           <>
             <p className="your-answer">La tua risposta: {mine ? guests[mine.pick]?.name : 'nessuna'}</p>
-            <ResultBlock pts={right ? g.pts : 0} ok={right} sub={right ? `${fmtPts(g.pts)} alla tua squadra per la risposta giusta` : mine ? 'Risposta sbagliata' : 'Nessuna risposta'} />
+            {round.practice ? (
+              <ResultBlock pts={null} ok={right} sub={`${right ? 'Giusto!' : mine ? 'Sbagliato.' : 'Nessuna risposta.'} Il round di prova non vale punti`} />
+            ) : (
+              <ResultBlock pts={right ? g.pts : 0} ok={right} sub={right ? `${fmtPts(g.pts)} alla tua squadra per la risposta giusta` : mine ? 'Risposta sbagliata' : 'Nessuna risposta'} />
+            )}
           </>
         )}
       </GameShell>
@@ -222,14 +235,12 @@ export function ChiScreen() {
         <h1 className="title-xl">Fine del gioco!</h1>
       ) : g.phase === 'ready' ? (
         <>
-          <h1 className="title-xl">Round {g.index + 1}</h1>
+          <h1 className="title-xl">{round.practice ? 'Round di prova' : practiceLabel(g.rounds, g.index).replace(/ di \d+$/, '')}</h1>
           <p className="screen-sub">Telefoni in mano: chi ha scritto questo aneddoto?</p>
         </>
       ) : (
         <>
-          <div className="screen-round">
-            Round {g.index + 1} di {g.rounds.length}
-          </div>
+          <div className="screen-round">{practiceLabel(g.rounds, g.index)}</div>
           <p className="screen-quote">“{round.text}”</p>
           <div className="chi-options on-screen">
             {round.options.map((gid) => (
@@ -295,7 +306,7 @@ export function ChiHost({ guests: realGuests }: { guests: Record<string, Guest> 
     const authors = withStory.map(([gid]) => gid).filter((gid) => !skip[gid])
     const laura = lauraAll.filter((_, i) => !skip['laura:' + i])
     if (!authors.length && !laura.length) return
-    await db.set(CHI_PATH, { rounds: buildRounds(realGuests, authors, laura), index: 0, phase: 'ready', seconds, pts } satisfies ChiState)
+    await db.set(CHI_PATH, { rounds: [practiceRound(realGuests), ...buildRounds(realGuests, authors, laura)], index: 0, phase: 'ready', seconds, pts } satisfies ChiState)
     await db.set('state/activeGame', CHI_GAME)
   }
   const play = () => db.update(CHI_PATH, { phase: 'play', endsAt: Date.now() + (g?.seconds || seconds) * 1000 })
@@ -306,11 +317,11 @@ export function ChiHost({ guests: realGuests }: { guests: Record<string, Guest> 
   if (g && round)
     for (const [gid, x] of Object.entries(guesses)) {
       const tid = guests[gid]?.teamId
-      if (tid && x.pick === round.author && gid !== round.author) teamPts[tid] = (teamPts[tid] || 0) + g.pts
+      if (tid && !round.practice && x.pick === round.author && gid !== round.author) teamPts[tid] = (teamPts[tid] || 0) + g.pts
     }
   const next = async () => {
     if (!g) return
-    for (const [tid, p] of Object.entries(teamPts)) if (p) await db.push('points', { teamId: tid, pts: p, reason: `${NAME} round ${g.index + 1}`, ts: Date.now() })
+    for (const [tid, p] of Object.entries(teamPts)) if (p) await db.push('points', { teamId: tid, pts: p, reason: `${NAME} round ${g.index}`, ts: Date.now() })
     const last = g.index + 1 >= g.rounds.length
     await db.update(CHI_PATH, last ? { phase: 'done' } : { phase: 'ready', index: g.index + 1 })
   }
@@ -325,7 +336,7 @@ export function ChiHost({ guests: realGuests }: { guests: Record<string, Guest> 
       <section className="card game-setup">
         <h2>🤫 {NAME}</h2>
         <p className="muted">
-          L’aneddoto di un ospite sul proiettore, ognuno indovina chi l’ha scritto. {withStory.length + lauraAll.length - Object.values(skip).filter(Boolean).length} aneddoti pronti{lauraAll.length ? ` (${lauraAll.length} su Laura)` : ''}.
+          L’aneddoto di un ospite sul proiettore, ognuno indovina chi l’ha scritto. {withStory.length + lauraAll.length - Object.values(skip).filter(Boolean).length} aneddoti pronti{lauraAll.length ? ` (${lauraAll.length} su Laura)` : ''}, più un round di prova.
         </p>
         <details>
           <summary>✎ Scegli aneddoti, tempo e punti</summary>
@@ -385,7 +396,7 @@ export function ChiHost({ guests: realGuests }: { guests: Record<string, Guest> 
     <div className="host-grid">
       <section className="card">
         <div className="eyebrow">
-          {NAME} · Round {g.index + 1} di {g.rounds.length}
+          {NAME} · {practiceLabel(g.rounds, g.index)}
         </div>
         {round && g.phase !== 'done' && (
           <>

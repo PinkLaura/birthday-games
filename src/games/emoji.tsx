@@ -317,6 +317,14 @@ export function GameShell({ children }: { children: React.ReactNode }) {
 }
 
 // Esito comune a tutti i giochi: i punti in grande, sotto da cosa vengono.
+// Giochi con un round di prova marcato practice: numerazione che salta la prova.
+export function practiceLabel(rounds: { practice?: boolean }[], i: number) {
+  if (rounds[i]?.practice) return 'Round di prova'
+  const real = rounds.filter((r) => !r.practice).length
+  const n = rounds.slice(0, i + 1).filter((r) => !r.practice).length
+  return `Round ${n} di ${real}`
+}
+
 export function ResultBlock({ pts, ok, sub }: { pts: number | string | null; ok: boolean; sub: string }) {
   const n = typeof pts === 'number' ? fmtPts(pts) : pts
   return (

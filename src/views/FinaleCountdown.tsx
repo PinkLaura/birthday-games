@@ -1,3 +1,5 @@
+import { FINALE_FULL_AT, useFinaleCountdown } from '../model'
+
 // Conto alla rovescia della fine dei giochi (telefoni e proiettore) e coriandoli del podio.
 export function FinaleCountdown({ left, big }: { left: number; big?: boolean }) {
   return (
@@ -15,6 +17,18 @@ export function FinaleConfetti() {
       {Array.from({ length: 18 }, (_, i) => (
         <i key={i} style={{ ['--i' as string]: i }} />
       ))}
+    </div>
+  )
+}
+
+// Striscia piccola in basso nei primi secondi: l'app resta usabile (ultima risposta al volo).
+export function FinaleBanner() {
+  const left = useFinaleCountdown()
+  if (left === null || left <= FINALE_FULL_AT) return null
+  return (
+    <div className="finale-banner" role="timer" aria-live="polite">
+      <span className="eyebrow">Fine dei giochi</span>
+      <span key={left} className="finale-banner-n">{left}</span>
     </div>
   )
 }

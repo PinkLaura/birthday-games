@@ -10,7 +10,7 @@ import Podium from './Podium'
 import { FinaleConfetti, FinaleCountdown } from './FinaleCountdown'
 import TeamMembers, { teamMembers } from './TeamMembers'
 import Avatar, { PROPS, PhotoView, randomEmoji, shrinkPhoto } from '../Avatar'
-import { DEFAULT_TEAMS, useFinale, useBoardHidden, ATTENDING_LABEL, QUESTIONS, fmtPts, smallestTeam, totals, useConfig, useDb, useTeams, useValue, type Guest, type PointEntry, useGuests, worldsOf, useFinaleCountdown } from '../model'
+import { DEFAULT_TEAMS, useFinale, useBoardHidden, ATTENDING_LABEL, QUESTIONS, fmtPts, smallestTeam, totals, useConfig, useDb, useTeams, useValue, type Guest, type PointEntry, useGuests, worldsOf, useFinaleCountdown, FINALE_FULL_AT } from '../model'
 
 const MY_KEY = MY_GUEST_KEY
 
@@ -51,13 +51,14 @@ export default function GuestView() {
 
   // Fine dei giochi: conto alla rovescia a tutto schermo, poi tutti su "Si va in scena" con il podio.
   const countdown = useFinaleCountdown()
+  const fullCountdown = countdown !== null && countdown <= FINALE_FULL_AT
   const finaleOn = useFinale()
   useEffect(() => {
-    if (countdown === null && !finaleOn) return
+    if (!fullCountdown && !finaleOn) return
     setTab('scena')
     setMission(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [countdown === null, finaleOn])
+  }, [fullCountdown, finaleOn])
 
   // Dentro una missione: pagina a sé, senza sipario né navbar.
   const inGame = !!activeGame && !outOfGame
@@ -158,7 +159,7 @@ export default function GuestView() {
       </div>
     )
 
-  if (me && countdown !== null) return <FinaleCountdown left={countdown} />
+  if (me && fullCountdown) return <FinaleCountdown left={countdown} />
 
   if (inGame && (activeGame === EMOJI_GAME || activeGame === MIMO_GAME || activeGame === CHI_GAME || activeGame === DISEGNO_GAME))
     return (

@@ -191,6 +191,7 @@ export default function HostView() {
   useEffect(() => {
     if (!db || !authorized || !finaleToken) return
     const t = setTimeout(async () => {
+      await db.set('state/activeGame', null)
       await db.set('state/finale', true)
       await db.remove('state/finaleCountdown')
     }, Math.max(0, finaleToken + FINALE_SECONDS * 1000 + 400 - Date.now()))
@@ -833,10 +834,17 @@ function Settings() {
 // Un gioco alla volta: se uno è in corso si vede solo quello, altrimenti tutti i giochi da avviare.
 function Games({ guests }: { guests: Record<string, Guest> }) {
   const active = useValue<string>('state/activeGame')
-  if (active === MIMO_GAME) return <MimoHost guests={guests} />
-  if (active === CHI_GAME) return <ChiHost guests={guests} />
-  if (active === DISEGNO_GAME) return <DisegnoHost guests={guests} />
-  if (active === EMOJI_GAME) return <EmojiHost guests={guests} />
+  const game =
+    active === MIMO_GAME ? <MimoHost guests={guests} /> : active === CHI_GAME ? <ChiHost guests={guests} /> : active === DISEGNO_GAME ? <DisegnoHost guests={guests} /> : active === EMOJI_GAME ? <EmojiHost guests={guests} /> : null
+  if (game)
+    return (
+      <>
+        {game}
+        <section className="card">
+          <FinaleButton />
+        </section>
+      </>
+    )
   return (
     <div className="games-layout">
       <div className="games-col">
@@ -855,12 +863,43 @@ function Games({ guests }: { guests: Record<string, Guest> }) {
 }
 
 // Missioni: le cose che gli ospiti fanno da soli prima dei giochi, e gli interruttori della serata.
+// Fine dei giochi: 15 secondi di conto alla rovescia (il gioco in corso resta aperto per le ultime risposte), poi podio.
+function FinaleButton() {
+  const db = useDb()!
+  const finale = useFinale()
+  const countdown = useValue<number>('state/finaleCountdown')
+  return (
+    <>
+      <p className="muted">
+        {finale
+          ? 'Telefoni e proiettore mostrano il podio con il trofeo.'
+          : countdown
+            ? 'Conto alla rovescia in corso su telefoni e proiettore…'
+            : `A fine serata: ${FINALE_SECONDS} secondi di conto alla rovescia su telefoni e proiettore (il gioco in corso resta aperto per le ultime risposte), poi podio con coriandoli.`}
+      </p>
+      <button
+        className={`btn ${finale ? 'ghost' : 'primary'}`}
+        onClick={async () => {
+          if (finale || countdown) {
+            await db.remove('state/finaleCountdown')
+            return db.set('state/finale', false)
+          }
+          if (!confirm(`Fine dei giochi? Parte il conto alla rovescia di ${FINALE_SECONDS} secondi, poi tutti vedono la classifica finale.`)) return
+          await db.set('state/started', true)
+          await db.set('state/boardHidden', false)
+          await db.set('state/finaleCountdown', Date.now())
+        }}
+      >
+        {finale ? 'Torna al cartellone' : countdown ? 'Annulla il conto alla rovescia' : '🏆 Fine dei giochi: conto alla rovescia e podio'}
+      </button>
+    </>
+  )
+}
+
 function Missions({ guests }: { guests: Record<string, Guest> }) {
   const db = useDb()!
   const locked = !!useValue<boolean>('state/rsvpLocked')
   const started = !!useValue<boolean>('state/started')
-  const finale = useFinale()
-  const countdown = useValue<number>('state/finaleCountdown')
   const people = Object.values(guests).filter((g) => g.uid && g.attending !== 'no')
   return (
     <>
@@ -871,23 +910,7 @@ function Missions({ guests }: { guests: Record<string, Guest> }) {
           {started ? 'Spegni la pagina Si va in scena' : 'Si va in scena: accendi la festa'}
         </button>
         <hr />
-        <p className="muted">{finale ? 'Telefoni e proiettore mostrano il podio con il trofeo.' : countdown ? 'Conto alla rovescia in corso su telefoni e proiettore…' : 'A fine serata: chiude il gioco in corso, 10 secondi di conto alla rovescia su telefoni e proiettore, poi podio con coriandoli.'}</p>
-        <button
-          className={`btn ${finale ? 'ghost' : 'primary'}`}
-          onClick={async () => {
-            if (finale || countdown) {
-              await db.remove('state/finaleCountdown')
-              return db.set('state/finale', false)
-            }
-            if (!confirm('Fine dei giochi? Parte il conto alla rovescia di 10 secondi, poi tutti vedono la classifica finale.')) return
-            await db.set('state/activeGame', null)
-            await db.set('state/started', true)
-            await db.set('state/boardHidden', false)
-            await db.set('state/finaleCountdown', Date.now())
-          }}
-        >
-          {finale ? 'Torna al cartellone' : countdown ? 'Annulla il conto alla rovescia' : '🏆 Fine dei giochi: conto alla rovescia e podio'}
-        </button>
+        <FinaleButton />
         <hr />
         <p className="muted">{locked ? 'Gli ospiti non possono più cambiare presenza, posto letto e note.' : 'Gli ospiti possono ancora cambiare presenza, posto letto e note.'}</p>
         <button className="btn ghost" onClick={() => db.set('state/rsvpLocked', !locked)}>

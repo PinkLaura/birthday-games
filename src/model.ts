@@ -108,9 +108,11 @@ export const fmtPts = (n: number) => String(Math.round((n || 0) * 100) / 100).re
 export const useFinale = () => !!useValue<boolean>('state/finale')
 export const useBoardHidden = () => !!useValue<boolean>('state/boardHidden')
 
-// Fine dei giochi: la regia scrive state/finaleCountdown (ora di partenza), telefoni e proiettore contano 10 secondi,
+// Fine dei giochi: la regia scrive state/finaleCountdown (ora di partenza), telefoni e proiettore contano 15 secondi,
 // poi la regia accende state/finale (podio). Ritorna i secondi che mancano, o null se non c'è conto alla rovescia.
-export const FINALE_SECONDS = 10
+export const FINALE_SECONDS = 15
+// negli ultimi secondi il conto alla rovescia riempie lo schermo e blocca l'app; prima è una striscia piccola
+export const FINALE_FULL_AT = 4
 export function useFinaleCountdown(): number | null {
   const token = useValue<number>('state/finaleCountdown')
   const finale = useFinale()

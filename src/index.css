@@ -1249,7 +1249,7 @@ button.task-row.done-game { cursor: pointer; }
 
 /* ---------- Fine dei giochi: conto alla rovescia, podio che sale, coriandoli ---------- */
 .finale-countdown { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; gap: 8px; }
-.finale-count { font-family: 'Playfair Display', serif; font-style: italic; font-weight: 700; font-size: 38vw; line-height: 1; color: #fff7e6; text-shadow: 0 0 18px rgba(255,31,142,.9), 0 0 48px rgba(255,31,142,.6); animation: count-pop .9s ease-out both; }
+.finale-count { font-family: 'Playfair Display', serif; font-style: italic; font-weight: 700; font-size: 38vw; line-height: 1.1; padding-bottom: .12em; color: #fff7e6; text-shadow: 0 0 18px rgba(255,31,142,.9), 0 0 48px rgba(255,31,142,.6); animation: count-pop .9s ease-out both; }
 .finale-sub { font-family: 'Jost', sans-serif; font-size: 1.1rem; color: var(--muted); margin: 0; }
 .finale-countdown.big .finale-count { font-size: 40vh; }
 .finale-countdown.big .finale-sub { font-size: 2rem; }
@@ -1274,3 +1274,9 @@ button.task-row.done-game { cursor: pointer; }
   .finale-count, .podium.reveal *, .confetti.finale i { animation: none !important; }
   .confetti.finale { display: none; }
 }
+
+.finale-banner { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 60; display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: var(--r-pill, 999px); background: rgba(26, 6, 20, .92); border: 1.5px solid var(--c-primary, #ff2d95); box-shadow: 0 6px 24px rgba(255,45,149,.35); pointer-events: none; }
+.finale-banner .eyebrow { margin: 0; }
+.finale-banner-n { font-family: 'Oswald', sans-serif; font-size: 1.3rem; font-weight: 600; color: #fff7e6; min-width: 1.4em; text-align: center; animation: count-pop-small .9s ease-out both; }
+@keyframes count-pop-small { 0% { transform: scale(1.5); } 30% { transform: scale(1); } }
+body.in-mission .finale-banner { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }

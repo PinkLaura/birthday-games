@@ -7,6 +7,7 @@ import Curtains from './Curtains'
 import GuestView from './views/Guest'
 import HostView from './views/Host'
 import ScreenView from './views/Screen'
+import { FinaleBanner } from './views/FinaleCountdown'
 
 function useHash() {
   const [hash, setHash] = useState(location.hash)
@@ -36,6 +37,7 @@ export default function App() {
     <>
       {!isHost && !DEMO_MODE && !EMBED && <Curtains key={route.startsWith('schermo') ? 's' : 'g'} />}
       {route.startsWith('schermo') ? <ScreenView /> : isHost ? <HostView /> : <GuestView />}
+      {!isHost && <FinaleBanner />}
     </>
   )
   if (DEMO_MODE && !demo) return null

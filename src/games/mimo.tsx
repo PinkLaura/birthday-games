@@ -1,7 +1,7 @@
 import { useContent } from '../content'
 import { useEffect, useState } from 'react'
 import RulesButton from './Rules'
-import { GameShell, ResultBlock, TimerArc, WaitVerdict, useSecondsLeft } from './emoji'
+import { GameShell, ResultBlock, TimerArc, WaitVerdict, practiceLabel, useSecondsLeft } from './emoji'
 import { useDb, useGuests, useTeams, useValue, type Guest } from '../model'
 
 // ---------------------------------------------------------------------------
@@ -12,6 +12,14 @@ import { useDb, useGuests, useTeams, useValue, type Guest } from '../model'
 export interface MimoRound {
   category: string
   scene: string
+  practice?: boolean
+}
+
+// Round di prova (sempre il primo, non vale punti): serve a spiegare il gioco.
+export const MIMO_PRACTICE: MimoRound = {
+  category: 'Prova generale',
+  scene: 'Un attore entra in scena e si accorge di aver dimenticato le battute: chiede aiuto al suggeritore, che però si è addormentato',
+  practice: true,
 }
 
 export type MimoPhase = 'ready' | 'play' | 'check' | 'reveal' | 'done'
@@ -39,6 +47,7 @@ export const MIMO_RULES = [
   'Gli attori mimano insieme, senza parlare. Si dividono i ruoli a gesti.',
   'Gli altri decidono insieme e il capitano scrive cosa sta succedendo in scena.',
   'Allo scadere la regia legge le risposte e dà un voto a ogni squadra: il voto diventa punti.',
+  'Il primo round è di prova e non vale punti.',
 ]
 
 // Scene di prova per le demo (quelle vere sono nel database, sezione contenuti, mai nel codice pubblico)
@@ -117,7 +126,7 @@ export function MimoGuest({ me, myId, guests }: { me: Guest; myId: string; guest
   const head = (
     <div className="game-head">
       <span className="eyebrow">
-        {NAME} · Round {g.index + 1} di {g.rounds.length}
+        {NAME} · {practiceLabel(g.rounds, g.index)}
       </span>
       <span className="game-head-right">
         {team && (
@@ -186,7 +195,11 @@ export function MimoGuest({ me, myId, guests }: { me: Guest; myId: string; guest
         <div className="eyebrow">Era</div>
         <p className="mimo-scene">{round.scene}</p>
         {teamId && <p className="your-answer">La vostra risposta: {sent ? `“${sent.text}”` : 'nessuna'}</p>}
-        {teamId && <ResultBlock pts={score || 0} ok={!!score} sub={sent ? `Voto della regia: ${score || 0} su ${g.max}` : 'Nessuna risposta'} />}
+        {teamId && (round.practice ? (
+          <ResultBlock pts={null} ok={!!score} sub={`${sent ? `Voto della regia: ${score || 0} su ${g.max}. ` : ''}Il round di prova non vale punti`} />
+        ) : (
+          <ResultBlock pts={score || 0} ok={!!score} sub={sent ? `Voto della regia: ${score || 0} su ${g.max}` : 'Nessuna risposta'} />
+        ))}
       </GameShell>
     )
 
@@ -267,9 +280,7 @@ export function MimoScreen() {
         <h1 className="title-xl">Fine della scena muta!</h1>
       ) : (
         <>
-          <div className="screen-round">
-            Round {g.index + 1} di {g.rounds.length}
-          </div>
+          <div className="screen-round">{practiceLabel(g.rounds, g.index)}</div>
           <div className="screen-category">{round.category}</div>
           {g.phase === 'ready' && <p className="screen-sub">Attori, sul palco!</p>}
           {g.phase === 'play' && <TimerArc endsAt={g.endsAt} total={g.seconds} big />}
@@ -281,7 +292,7 @@ export function MimoScreen() {
                 <span className="name">{t.name}</span>
                 {g.phase === 'reveal' ? (
                   <>
-                    <span className="pts">+{scores[id] || 0}</span>
+                    <span className="pts">{round.practice ? 'prova' : `+${scores[id] || 0}`}</span>
                     <span className="ans">{answers[id]?.text || 'Nessuna risposta'}</span>
                   </>
                 ) : (
@@ -330,7 +341,7 @@ export function MimoHost({ guests }: { guests: Record<string, Guest> }) {
   const start = async () => {
     const rs = listText !== null ? textToMimo(listText) : rounds
     if (!rs.length) return alert('Mancano i testi del gioco: caricali in Impostazioni ⚙️ > Contenuti segreti.')
-    const fresh: MimoState = { rounds: rs, index: 0, phase: 'ready', seconds, max }
+    const fresh: MimoState = { rounds: [MIMO_PRACTICE, ...rs.filter((r) => !r.practice)], index: 0, phase: 'ready', seconds, max }
     fresh.actors = { 0: pickActors(null, guests, captains, teamIds) }
     await db.set(MIMO_PATH, fresh)
     await db.set('state/activeGame', MIMO_GAME)
@@ -345,8 +356,9 @@ export function MimoHost({ guests }: { guests: Record<string, Guest> }) {
   }
   const next = async () => {
     if (!g) return
-    for (const id of teamIds)
-      if (scores[id]) await db.push('points', { teamId: id, pts: scores[id], reason: `${NAME}, round ${g.index + 1}`, ts: Date.now() })
+    if (!g.rounds[g.index]?.practice)
+      for (const id of teamIds)
+        if (scores[id]) await db.push('points', { teamId: id, pts: scores[id], reason: `${NAME}, round ${g.index}`, ts: Date.now() })
     await goTo(g.index + 1)
   }
   const end = async () => {
@@ -359,7 +371,7 @@ export function MimoHost({ guests }: { guests: Record<string, Guest> }) {
     return (
       <section className="card game-setup">
         <h2>🎭 {NAME}</h2>
-        <p className="muted">Un attore per squadra mima la scena, le squadre scrivono cosa hanno capito, tu dai il voto. {rounds.length} scene.</p>
+        <p className="muted">Un attore per squadra mima la scena, le squadre scrivono cosa hanno capito, tu dai il voto. {rounds.length} scene più una di prova.</p>
         <details>
           <summary>✎ Modifica scene, tempo e voto</summary>
           <p className="muted">
@@ -387,7 +399,7 @@ export function MimoHost({ guests }: { guests: Record<string, Guest> }) {
     <div className="host-grid">
       <section className="card">
         <div className="eyebrow">
-          {NAME} · Round {g.index + 1} di {g.rounds.length}
+          {NAME} · {practiceLabel(g.rounds, g.index)}
         </div>
         {round && g.phase !== 'done' && (
           <>
@@ -448,6 +460,7 @@ export function MimoHost({ guests }: { guests: Record<string, Guest> }) {
               {g.phase === 'play'
                 ? 'Le risposte arrivano qui man mano. Puoi già dare il voto: gli ospiti non vedono niente finché non pubblichi.'
                 : g.phase === 'check' ? `Gli ospiti aspettano. Dai un voto da 0 a ${g.max} a ogni squadra, poi pubblica.` : 'Risultato pubblicato su telefoni e proiettore.'}
+              {round?.practice && ' Round di prova: i voti non danno punti.'}
             </p>
             <ul className="verdict-list scores">
               {teams.map(([id, t]) => (

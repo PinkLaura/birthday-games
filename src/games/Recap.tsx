@@ -1,6 +1,6 @@
-import { EMOJI_FIRST_BONUS, EMOJI_POINTS, GAME_NAMES, isGameReason, isPractice, useEmojiGame } from './emoji'
+import { EMOJI_FIRST_BONUS, EMOJI_POINTS, GAME_NAMES, isGameReason, isPractice, practiceLabel, useEmojiGame } from './emoji'
 import { useMimoGame } from './mimo'
-import { useChiGame } from './chi'
+import { useChiGame, withLaura } from './chi'
 import { fmtPts, useBoardHidden, useTeams, useValue, type Guest, type PointEntry } from '../model'
 
 // Riepilogo di un gioco finito: punti di ogni squadra e, round per round, cosa ha risposto la tua squadra.
@@ -41,7 +41,7 @@ export default function GameRecap({ gid, me, myId, guests, onBack }: { gid: stri
       const a = mimo.answers?.[i]?.[tid]
       if (i >= (mimo.played ?? mimo.index + 1)) return
       const p = s?.[tid] || 0
-      rows.push({ label: `Round ${i + 1}`, prompt: r.scene, answer: a?.text || '—', ok: p > 0, pts: `+${p}` })
+      rows.push({ label: r.practice ? 'Prova' : practiceLabel(mimo.rounds, i).replace(/ di \d+$/, ''), prompt: r.scene, answer: a?.text || '—', ok: p > 0, pts: r.practice ? '–' : `+${p}` })
     })
   }
   if (gid === 'chi' && chi) {
@@ -51,11 +51,11 @@ export default function GameRecap({ gid, me, myId, guests, onBack }: { gid: stri
       const mine = gs[myId]
       const teamOk = Object.entries(gs).filter(([g, x]) => guests[g]?.teamId === tid && x.pick === r.author && g !== r.author).length
       rows.push({
-        label: `Round ${i + 1}`,
-        prompt: `“${r.text}” · ${guests[r.author]?.name || ''}`,
-        answer: r.author === myId ? 'L’avevi scritto tu' : mine ? `Tu: ${guests[mine.pick]?.name || '—'}` : 'Tu: nessuna risposta',
+        label: r.practice ? 'Prova' : practiceLabel(chi.rounds, i).replace(/ di \d+$/, ''),
+        prompt: `“${r.text}” · ${withLaura(guests)[r.author]?.name || ''}`,
+        answer: r.author === myId ? 'L’avevi scritto tu' : mine ? `Tu: ${withLaura(guests)[mine.pick]?.name || '—'}` : 'Tu: nessuna risposta',
         ok: r.author === myId ? null : mine?.pick === r.author,
-        pts: `+${fmtPts(teamOk * chi.pts)}`,
+        pts: r.practice ? '–' : `+${fmtPts(teamOk * chi.pts)}`,
       })
     })
   }
