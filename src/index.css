@@ -1294,3 +1294,5 @@ body.in-mission .finale-banner { bottom: calc(16px + env(safe-area-inset-bottom,
 /* proiettore: niente scroll, il contenuto si adatta (FitScreen) */
 html.fit-screen, html.fit-screen body { overflow: hidden; height: 100%; }
 .fit-screen-inner { position: absolute; top: 0; left: 0; transform-origin: top left; }
+/* dentro FitScreen l'altezza la decide il contenuto: la centratura la fa FitScreen */
+.fit-screen-inner .screen, .fit-screen-inner .screen-game, .fit-screen-inner .finale-countdown { min-height: 0; }
