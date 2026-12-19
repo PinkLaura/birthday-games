@@ -1280,3 +1280,6 @@ button.task-row.done-game { cursor: pointer; }
 .finale-banner-n { font-family: 'Oswald', sans-serif; font-size: 1.3rem; font-weight: 600; color: #fff7e6; min-width: 1.4em; text-align: center; animation: count-pop-small .9s ease-out both; }
 @keyframes count-pop-small { 0% { transform: scale(1.5); } 30% { transform: scale(1); } }
 body.in-mission .finale-banner { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+
+/* punti presi in una missione: piccoli, accanto allo stato */
+.task-pts { flex: none; font-family: 'Oswald', sans-serif; font-size: 13px; letter-spacing: .06em; color: var(--muted); margin-right: 6px; }

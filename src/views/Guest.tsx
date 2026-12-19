@@ -916,18 +916,12 @@ function otherWorld(me: Guest | undefined, g: Guest) {
   const mine = me ? worldsOf(me) : []
   return !mine.length || !worldsOf(g).some((w) => mine.includes(w))
 }
-function pickSala(myId: string, guests: Record<string, Guest>, avoid: Record<string, Record<string, boolean>> | null, exclude: Set<string>) {
+// Candidati in ordine: prima mondi diversi dal mio, poi altre squadre (se di altri mondi non ce n'è abbastanza, si completa col mio).
+function salaPool(myId: string, guests: Record<string, Guest>, avoid: Record<string, Record<string, boolean>> | null) {
   const me = guests[myId]
-  const pool = Object.entries(guests).filter(
-    ([gid, g]) => !exclude.has(gid) && salaOk(myId, gid, avoid) && g.uid && g.attending !== 'no' && SALA_KEYS.some((k) => g.answers?.[k]?.trim()),
-  )
-  // a caso: prima mondi diversi dal mio, poi altre squadre (se di altri mondi non ce n'è abbastanza, si completa col mio)
+  const pool = Object.entries(guests).filter(([gid, g]) => salaOk(myId, gid, avoid) && g.uid && g.attending !== 'no' && SALA_KEYS.some((k) => g.answers?.[k]?.trim()))
   const rank = (g: Guest) => (otherWorld(me, g) ? 0 : 2) + (g.teamId === me?.teamId ? 1 : 0)
-  pool.sort(() => Math.random() - 0.5).sort((a, b) => rank(a[1]) - rank(b[1]))
-  return pool.map(([gid, g]) => {
-    const keys = SALA_KEYS.filter((k) => g.answers?.[k]?.trim())
-    return { author: gid, key: keys[Math.floor(Math.random() * keys.length)] }
-  })
+  return pool.sort(() => Math.random() - 0.5).sort((a, b) => rank(a[1]) - rank(b[1]))
 }
 
 function SalaMission({ id, me, guests, onDone }: { id: string; me: Guest; guests: Record<string, Guest>; onDone: () => void }) {
@@ -940,25 +934,48 @@ function SalaMission({ id, me, guests, onDone }: { id: string; me: Guest; guests
   // Una risposta non ancora indovinata che ora va contro le regole (separati, stesso mondo) viene sostituita.
   useEffect(() => {
     if (avoid === undefined) return
+    // Regole: 3 domande diverse (una per tipo), 3 persone diverse, mai chi è nei "separati", di preferenza altri mondi.
+    // Le risposte già indovinate non si toccano; le altre si sostituiscono se non rispettano le regole.
     const me = guests[id]
-    const bad = (it: { author: string }, i: number) => !picks[i] && (!salaOk(id, it.author, avoid) || (guests[it.author] && !otherWorld(me, guests[it.author])))
-    const have = new Set(items.map((x) => x.author))
-    const fresh = pickSala(id, guests, avoid, have)
-    const take = (cond: (x: { author: string }) => boolean) => {
-      const i = fresh.findIndex(cond)
-      return i < 0 ? null : fresh.splice(i, 1)[0]
+    const pool = salaPool(id, guests, avoid)
+    const next: { author: string; key: string }[] = []
+    const usedKey = (k: string, skip: number) => next.some((x, j) => j !== skip && x.key === k)
+    const usedAuthor = (a: string, skip: number) => next.some((x, j) => j !== skip && x.author === a)
+    // un candidato per la posizione i: una domanda non ancora usata, una persona non ancora usata
+    const find = (i: number, needOtherWorld: boolean) => {
+      for (const [gid, g] of pool) {
+        if (usedAuthor(gid, i) || (needOtherWorld && !otherWorld(me, g))) continue
+        const keys = SALA_KEYS.filter((k) => g.answers?.[k]?.trim() && !usedKey(k, i))
+        if (keys.length) return { author: gid, key: keys[Math.floor(Math.random() * keys.length)] }
+      }
+      return null
     }
     let changed = false
-    const kept = items.map((it, i) => {
-      if (!bad(it, i)) return it
-      // chi è nelle regole "separati" va cambiato con chiunque; uno dello stesso mondo solo con uno di un altro mondo
-      const swap = salaOk(id, it.author, avoid) ? take((x) => otherWorld(me, guests[x.author])) : take(() => true)
-      if (!swap) return it
-      changed = true
-      return swap
+    items.forEach((it, i) => {
+      next.push(it)
+      if (picks[i]) return
+      const okRule = salaOk(id, it.author, avoid) && !!guests[it.author]
+      const dup = usedKey(it.key, i) || usedAuthor(it.author, i)
+      const sameWorld = okRule && !otherWorld(me, guests[it.author])
+      if (okRule && !dup && !sameWorld) return
+      // da cambiare: se era solo dello stesso mondo, si cambia solo con uno di un altro mondo
+      const swap = find(i, okRule && !dup) || (okRule && !dup ? null : find(i, false))
+      if (swap) {
+        next[i] = swap
+        changed = true
+      }
     })
-    const more = fresh.slice(0, Math.max(0, SALA_COUNT - kept.length))
-    if (changed || more.length) db.set(`guests/${id}/sala/items`, [...kept, ...more])
+    while (next.length < SALA_COUNT) {
+      next.push({ author: '', key: '' })
+      const c = find(next.length - 1, false)
+      if (!c) {
+        next.pop()
+        break
+      }
+      next[next.length - 1] = c
+      changed = true
+    }
+    if (changed) db.set(`guests/${id}/sala/items`, next)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items.length, avoid, Object.keys(guests).length])
   const people = Object.entries(guests)
@@ -1133,6 +1150,7 @@ function Tasks({ me, myId, onOpen, activeGame, onGame }: { me: Guest; myId: stri
           <button className="task-row" disabled={!isCaptain} onClick={() => onOpen('nome')}>
             <span className="task-icon" aria-hidden="true">🎪</span>
             <span className="task-name">{named ? `Il nome: ${myTeam?.name}` : 'Dai un nome alla squadra'}</span>
+            {named && !hideBoard && <span className="task-pts">+1 pt</span>}
             {named ? <span className="task-status done">✓ Fatto</span> : isCaptain ? <span className="task-status todo">Da fare</span> : <span className="task-status partial">Lo sceglie il capitano</span>}
             {isCaptain && <span className="task-chev" aria-hidden="true">›</span>}
           </button>
@@ -1142,6 +1160,8 @@ function Tasks({ me, myId, onOpen, activeGame, onGame }: { me: Guest; myId: stri
   if (started) {
     const picked = Object.keys(me.sala?.picks || {}).length
     const salaDone = picked >= SALA_COUNT
+    const salaItems = me.sala?.items || []
+    const salaPts = Object.entries(me.sala?.picks || {}).filter(([i, p]) => p === salaItems[Number(i)]?.author).length
     missions.push({
       done: salaDone,
       node: (
@@ -1149,6 +1169,7 @@ function Tasks({ me, myId, onOpen, activeGame, onGame }: { me: Guest; myId: stri
           <button className="task-row" onClick={() => onOpen('sala')}>
             <span className="task-icon" aria-hidden="true">🔍</span>
             <span className="task-name">Chi è chi in sala</span>
+            {picked > 0 && !hideBoard && <span className="task-pts">+{salaPts} pt</span>}
             {salaDone ? <span className="task-status done">✓ Fatto</span> : picked > 0 ? <span className="task-status partial">{picked} di {SALA_COUNT}</span> : <span className="task-status todo">Da fare</span>}
             <span className="task-chev" aria-hidden="true">›</span>
           </button>
