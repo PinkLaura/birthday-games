@@ -5,6 +5,7 @@ import {
   proposeTeams,
   totals,
   TEAM_NAME_POINTS,
+  useScreenTimer,
   useConfig,
   useDb,
   useTeams,
@@ -208,6 +209,19 @@ export default function HostView() {
       clean()
     })
   }, [db, authorized, guestsAll])
+
+  // Link rapido: ?timer=4:30#/regia fa partire un timer sul proiettore (chiede conferma).
+  const timerDone = useRef(false)
+  useEffect(() => {
+    if (!db || !authorized || timerDone.current) return
+    const raw = new URLSearchParams(location.search).get('timer')
+    if (!raw) return
+    timerDone.current = true
+    const [m, sec] = raw.split(':').map((x) => parseInt(x, 10) || 0)
+    const secs = m * 60 + (raw.includes(':') ? sec : 0)
+    history.replaceState(null, '', location.pathname + location.hash)
+    if (secs > 0 && confirm(`Parte il timer di ${raw} sul proiettore. Confermi?`)) db.set('state/screenTimer', Date.now() + secs * 1000)
+  }, [db, authorized])
 
   // Link rapido mandato in chat: ?no=Nome1,Nome2#/regia segna "non vengono" (chiede conferma con i nomi completi).
   // I nomi stanno solo nel link, mai nel codice.
@@ -943,6 +957,29 @@ function ScreenAdjust() {
   )
 }
 
+function ScreenTimerButton() {
+  const db = useDb()!
+  const left = useScreenTimer()
+  const [min, setMin] = useState('4:30')
+  const secs = (() => {
+    const [m, sec] = min.split(':').map((x) => parseInt(x, 10) || 0)
+    return m * 60 + (min.includes(':') ? sec : 0)
+  })()
+  return (
+    <>
+      <p className="muted">{left !== null ? `Timer sul proiettore: ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Timer a tutto schermo sul proiettore; finito, torna da solo alla vista normale.'}</p>
+      {left !== null ? (
+        <button className="btn ghost" onClick={() => db.remove('state/screenTimer')}>Ferma il timer</button>
+      ) : (
+        <div className="row">
+          <input className="input" value={min} onChange={(e) => setMin(e.target.value)} inputMode="numeric" style={{ maxWidth: 110 }} aria-label="Minuti:secondi" />
+          <button className="btn primary" disabled={secs <= 0} onClick={() => db.set('state/screenTimer', Date.now() + secs * 1000)}>⏱ Avvia il timer</button>
+        </div>
+      )}
+    </>
+  )
+}
+
 function FinaleButton() {
   const db = useDb()!
   const finale = useFinale()
@@ -990,6 +1027,8 @@ function Missions({ guests }: { guests: Record<string, Guest> }) {
         </button>
         <hr />
         <FinaleButton />
+        <hr />
+        <ScreenTimerButton />
         <hr />
         <p className="muted">{locked ? 'Gli ospiti non possono più cambiare presenza, posto letto e note.' : 'Gli ospiti possono ancora cambiare presenza, posto letto e note.'}</p>
         <button className="btn ghost" onClick={() => db.set('state/rsvpLocked', !locked)}>

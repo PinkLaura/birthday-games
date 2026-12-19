@@ -1296,3 +1296,4 @@ html.fit-screen, html.fit-screen body { overflow: hidden; height: 100%; }
 .fit-screen-inner { position: absolute; top: 0; left: 0; transform-origin: top left; }
 /* dentro FitScreen l'altezza la decide il contenuto: la centratura la fa FitScreen */
 .fit-screen-inner .screen, .fit-screen-inner .screen-game, .fit-screen-inner .finale-countdown { min-height: 0; }
+.screen-timer .finale-count { font-size: 30vh; font-variant-numeric: tabular-nums; }

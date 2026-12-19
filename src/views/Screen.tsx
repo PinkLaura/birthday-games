@@ -6,7 +6,7 @@ import { DISEGNO_GAME, DisegnoScreen } from '../games/disegno'
 import Avatar from '../Avatar'
 import Podium from './Podium'
 import { FinaleConfetti, FinaleCountdown } from './FinaleCountdown'
-import { usePointsWithMissions, fmtPts, guestUrl, useBoardHidden, useFinale, totals, useConfig, useTeams, useValue, useGuests, useFinaleCountdown, FINALE_FULL_AT } from '../model'
+import { useScreenTimer, usePointsWithMissions, fmtPts, guestUrl, useBoardHidden, useFinale, totals, useConfig, useTeams, useValue, useGuests, useFinaleCountdown, FINALE_FULL_AT } from '../model'
 
 export default function ScreenView() {
   const config = useConfig()
@@ -22,6 +22,16 @@ export default function ScreenView() {
   const revealed = !!useValue<boolean>('state/teamsRevealed')
   const activeGame = useValue<string>('state/activeGame')
   const countdown = useFinaleCountdown()
+  const timerLeft = useScreenTimer()
+  if (timerLeft !== null)
+    return (
+      <div className="screen finale-screen">
+        <div className="finale-countdown big screen-timer" role="timer">
+          <div className="eyebrow">Tempo</div>
+          <div className="finale-count">{Math.floor(timerLeft / 60)}:{String(timerLeft % 60).padStart(2, '0')}</div>
+        </div>
+      </div>
+    )
   if (countdown !== null && countdown <= FINALE_FULL_AT)
     return (
       <div className="screen finale-screen">

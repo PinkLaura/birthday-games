@@ -276,3 +276,16 @@ export function usePointsWithMissions(): Record<string, PointEntry> | null | und
     return out
   }, [raw, guests, captains, named, paid])
 }
+
+// Timer libero sul proiettore (regia): state/screenTimer = istante di fine. Finito, il proiettore torna normale.
+export function useScreenTimer(): number | null {
+  const until = useValue<number>('state/screenTimer')
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    if (!until) return
+    const t = setInterval(() => setNow(Date.now()), 250)
+    return () => clearInterval(t)
+  }, [until])
+  if (!until || until <= now) return null
+  return Math.ceil((until - now) / 1000)
+}
