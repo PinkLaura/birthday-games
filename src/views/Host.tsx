@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useSlideshow, SLIDE_SECONDS } from './Slideshow'
 import {
   DEFAULT_CONFIG,
   DEFAULT_TEAMS,
@@ -209,6 +210,18 @@ export default function HostView() {
       clean()
     })
   }, [db, authorized, guestsAll])
+
+  // Link rapido: ?risposte=1#/regia accende (0 spegne) le risposte degli ospiti sul proiettore.
+  const slideDone = useRef(false)
+  useEffect(() => {
+    if (!db || !authorized || slideDone.current) return
+    const raw = new URLSearchParams(location.search).get('risposte')
+    if (raw === null) return
+    slideDone.current = true
+    history.replaceState(null, '', location.pathname + location.hash)
+    if (raw === '0') db.remove('state/slideshow')
+    else db.set('state/slideshow', Date.now()).then(() => alert('Fatto: sul proiettore girano le risposte degli ospiti. Per fermarle: Giochi, «Ferma le risposte sul proiettore».'))
+  }, [db, authorized])
 
   // Link rapido: ?timer=4:30#/regia fa partire un timer sul proiettore (chiede conferma).
   const timerDone = useRef(false)
@@ -980,6 +993,19 @@ function ScreenTimerButton() {
   )
 }
 
+function SlideshowButton() {
+  const db = useDb()!
+  const on = useSlideshow()
+  return (
+    <>
+      <p className="muted">{on ? 'Sul proiettore girano le risposte degli ospiti con chi le ha scritte.' : `Dopo i giochi: sul proiettore girano a caso le risposte alle 4 domande con nome e foto, una ogni ${SLIDE_SECONDS} secondi (senza gli aneddoti già usati in Chi l’ha detto).`}</p>
+      <button className={`btn ${on ? 'ghost' : 'primary'}`} onClick={() => (on ? db.remove('state/slideshow') : db.set('state/slideshow', Date.now()))}>
+        {on ? 'Ferma le risposte sul proiettore' : '💬 Proietta le risposte degli ospiti'}
+      </button>
+    </>
+  )
+}
+
 function FinaleButton() {
   const db = useDb()!
   const finale = useFinale()
@@ -1027,6 +1053,8 @@ function Missions({ guests }: { guests: Record<string, Guest> }) {
         </button>
         <hr />
         <FinaleButton />
+        <hr />
+        <SlideshowButton />
         <hr />
         <ScreenTimerButton />
         <hr />

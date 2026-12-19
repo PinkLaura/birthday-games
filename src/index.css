@@ -1297,3 +1297,8 @@ html.fit-screen, html.fit-screen body { overflow: hidden; height: 100%; }
 /* dentro FitScreen l'altezza la decide il contenuto: la centratura la fa FitScreen */
 .fit-screen-inner .screen, .fit-screen-inner .screen-game, .fit-screen-inner .finale-countdown { min-height: 0; }
 .screen-timer .finale-count { font-size: 30vh; font-variant-numeric: tabular-nums; }
+.slideshow { justify-content: center; gap: 28px; padding: 6vh 8vw; text-align: center; animation: fadeIn .6s ease; }
+.slideshow .eyebrow { font-size: 1.6rem; }
+.slide-text { font-family: 'Jost', sans-serif; font-size: clamp(28px, 4.2vw, 64px); line-height: 1.25; max-width: 1200px; margin: 0 auto; }
+.slideshow .game-answer { font-size: 40px; margin: 0; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }

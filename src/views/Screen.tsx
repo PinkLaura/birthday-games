@@ -5,6 +5,7 @@ import { CHI_GAME, ChiScreen } from '../games/chi'
 import { DISEGNO_GAME, DisegnoScreen } from '../games/disegno'
 import Avatar from '../Avatar'
 import Podium from './Podium'
+import Slideshow, { useSlideshow } from './Slideshow'
 import { FinaleConfetti, FinaleCountdown } from './FinaleCountdown'
 import { useScreenTimer, usePointsWithMissions, fmtPts, guestUrl, useBoardHidden, useFinale, totals, useConfig, useTeams, useValue, useGuests, useFinaleCountdown, FINALE_FULL_AT } from '../model'
 
@@ -23,6 +24,7 @@ export default function ScreenView() {
   const activeGame = useValue<string>('state/activeGame')
   const countdown = useFinaleCountdown()
   const timerLeft = useScreenTimer()
+  const slideshow = useSlideshow()
   if (timerLeft !== null)
     return (
       <div className="screen finale-screen">
@@ -32,6 +34,7 @@ export default function ScreenView() {
         </div>
       </div>
     )
+  if (slideshow && countdown === null) return <Slideshow start={slideshow} />
   if (countdown !== null && countdown <= FINALE_FULL_AT)
     return (
       <div className="screen finale-screen">
