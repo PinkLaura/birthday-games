@@ -937,6 +937,27 @@ function Missions({ guests }: { guests: Record<string, Guest> }) {
       <section className="card">
         <h2>✍️ Le {QUESTIONS.length} domande</h2>
         <p className="muted">Tocca una domanda per leggere le risposte.</p>
+        {(() => {
+          const missing = people.filter((g) => QUESTIONS.some(([k]) => !g.answers?.[k]?.trim())).sort((a, b) => a.name.localeCompare(b.name))
+          return (
+            <details className="answers-q">
+              <summary>
+                Chi deve ancora rispondere <span className="muted">({missing.length})</span>
+              </summary>
+              {missing.length ? (
+                <ul className="notes-list">
+                  {missing.map((g) => (
+                    <li key={g.name}>
+                      <strong>{g.name}</strong>: mancano {QUESTIONS.filter(([k]) => !g.answers?.[k]?.trim()).length} di {QUESTIONS.length}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted">Hanno risposto tutti.</p>
+              )}
+            </details>
+          )
+        })()}
         {QUESTIONS.map(([k, q]) => {
           const list = people.filter((g) => g.answers?.[k]?.trim()).sort((a, b) => a.name.localeCompare(b.name))
           return (
@@ -954,6 +975,9 @@ function Missions({ guests }: { guests: Record<string, Guest> }) {
                 </ul>
               ) : (
                 <p className="muted">Ancora nessuna risposta.</p>
+              )}
+              {list.length < people.length && (
+                <p className="muted">Manca: {people.filter((g) => !g.answers?.[k]?.trim()).map((g) => g.name).sort().join(', ')}</p>
               )}
             </details>
           )
