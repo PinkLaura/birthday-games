@@ -170,6 +170,29 @@ export default function HostView() {
     }
   }, [db, authorized, guestsAll])
 
+  // Link rapido mandato in chat: ?no=Nome1,Nome2#/regia segna "non vengono" (chiede conferma con i nomi completi).
+  // I nomi stanno solo nel link, mai nel codice.
+  const noDone = useRef(false)
+  useEffect(() => {
+    if (!db || !authorized || !guestsAll || noDone.current) return
+    const raw = new URLSearchParams(location.search).get('no')
+    if (!raw) return
+    noDone.current = true
+    const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+    const tokens = raw.split(',').map(norm).filter(Boolean)
+    const hits = Object.entries(guestsAll).filter(([, g]) => g.attending !== 'no' && tokens.some((t) => norm(g.name).startsWith(t) || norm(g.name) === t))
+    const clean = () => history.replaceState(null, '', location.pathname + location.hash)
+    if (!hits.length) {
+      alert('Nessun ospite trovato con questi nomi: ' + raw)
+      return clean()
+    }
+    if (!confirm('Segno "non vengono":\n' + hits.map(([, g]) => '• ' + g.name).join('\n') + '\n\nEscono dalle squadre. Confermi?')) return clean()
+    Promise.all(hits.map(([gid]) => db.update(`guests/${gid}`, { attending: 'no', teamId: null }))).then(() => {
+      alert('Fatto: ' + hits.map(([, g]) => g.name).join(', ') + ' ora sono in "Non vengono".')
+      clean()
+    })
+  }, [db, authorized, guestsAll])
+
   // Chi è chi in sala: chi non può stare in squadra insieme (regole "separati") non riceve le risposte dell'altro.
   // La regia scrive la mappa per id in state/salaAvoid (i contenuti segreti non sono leggibili dagli ospiti).
   const salaRules = useContent()?.guests?.teamRules
