@@ -247,3 +247,32 @@ export function worldsOf(g: Guest): string[] {
   if (!g.worlds) return []
   return typeof g.worlds === 'string' ? [g.worlds] : Object.keys(g.worlds)
 }
+
+// Punti delle missioni (nome squadra, Chi è chi in sala) già conquistati ma non ancora registrati
+// dalla regia: si contano subito nel cartellone, anche se la regia è chiusa. Quando la regia li
+// registra (state/teamNamed, state/salaPaid) spariscono da qui e restano solo in `points`.
+export const TEAM_NAME_POINTS = 1
+export function usePointsWithMissions(): Record<string, PointEntry> | null | undefined {
+  const raw = useValue<Record<string, PointEntry>>('points')
+  const guests = useValue<Record<string, Guest>>('guests')
+  const captains = useValue<Record<string, string>>('captains')
+  const named = useValue<Record<string, boolean>>('state/teamNamed')
+  const paid = useValue<Record<string, boolean>>('state/salaPaid')
+  return useMemo(() => {
+    if (raw === undefined) return raw
+    const out: Record<string, PointEntry> = { ...(raw || {}) }
+    if (!guests) return out
+    for (const [tid, gid] of Object.entries(captains || {}))
+      if (guests[gid]?.teamName?.trim() && !named?.[tid]) out[`pending-name-${tid}`] = { teamId: tid, pts: TEAM_NAME_POINTS, reason: 'Nome della squadra', ts: 0 } as PointEntry
+    for (const [gid, g] of Object.entries(guests)) {
+      if (!g?.teamId) continue
+      const items = g.sala?.items || []
+      for (const [i, pick] of Object.entries(g.sala?.picks || {})) {
+        const k = `${gid}_${i}`
+        if (paid?.[k] || !pick || pick !== items[Number(i)]?.author) continue
+        out[`pending-sala-${k}`] = { teamId: g.teamId, pts: 1, reason: `Chi è chi in sala (${g.name})`, ts: 0 } as PointEntry
+      }
+    }
+    return out
+  }, [raw, guests, captains, named, paid])
+}

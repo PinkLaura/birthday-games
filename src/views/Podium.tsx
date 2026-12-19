@@ -1,9 +1,9 @@
-import { fmtPts, totals, useTeams, useValue, type PointEntry } from '../model'
+import { fmtPts, totals, useTeams, usePointsWithMissions } from '../model'
 
 // Podio finale: 2° a sinistra, 1° al centro più alto, 3° a destra; gli altri sotto.
 export default function Podium({ myTeam, big, reveal }: { myTeam?: string | null; big?: boolean; reveal?: boolean }) {
   const teams = useTeams()
-  const points = useValue<Record<string, PointEntry>>('points')
+  const points = usePointsWithMissions()
   const t = totals(points)
   const ranked = [...teams].sort((a, b) => (t[b[0]] || 0) - (t[a[0]] || 0))
   const top = ranked.slice(0, 3)

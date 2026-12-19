@@ -6,13 +6,13 @@ import { DISEGNO_GAME, DisegnoScreen } from '../games/disegno'
 import Avatar from '../Avatar'
 import Podium from './Podium'
 import { FinaleConfetti, FinaleCountdown } from './FinaleCountdown'
-import { fmtPts, guestUrl, useBoardHidden, useFinale, totals, useConfig, useTeams, useValue, type PointEntry, useGuests, useFinaleCountdown, FINALE_FULL_AT } from '../model'
+import { usePointsWithMissions, fmtPts, guestUrl, useBoardHidden, useFinale, totals, useConfig, useTeams, useValue, useGuests, useFinaleCountdown, FINALE_FULL_AT } from '../model'
 
 export default function ScreenView() {
   const config = useConfig()
   const teams = useTeams()
   const guests = useGuests() || {}
-  const points = useValue<Record<string, PointEntry>>('points')
+  const points = usePointsWithMissions()
   const finale = useFinale()
   const hidden = useBoardHidden()
   const t = hidden ? {} : totals(points)

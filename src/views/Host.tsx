@@ -4,6 +4,7 @@ import {
   DEFAULT_TEAMS,
   proposeTeams,
   totals,
+  TEAM_NAME_POINTS,
   useConfig,
   useDb,
   useTeams,
@@ -362,7 +363,7 @@ function HostLogin({ uid, onChecking }: { uid: string; onChecking: (v: boolean) 
   )
 }
 
-const TEAM_NAME_POINTS = 1
+
 const namedClaimed = new Set<string>()
 const salaPaid = new Set<string>()
 

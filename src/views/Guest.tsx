@@ -10,7 +10,7 @@ import Podium from './Podium'
 import { FinaleConfetti, FinaleCountdown } from './FinaleCountdown'
 import TeamMembers, { teamMembers } from './TeamMembers'
 import Avatar, { PROPS, PhotoView, randomEmoji, shrinkPhoto } from '../Avatar'
-import { DEFAULT_TEAMS, useFinale, useBoardHidden, ATTENDING_LABEL, QUESTIONS, fmtPts, smallestTeam, totals, useConfig, useDb, useTeams, useValue, type Guest, type PointEntry, useGuests, worldsOf, useFinaleCountdown, FINALE_FULL_AT } from '../model'
+import { usePointsWithMissions, DEFAULT_TEAMS, useFinale, useBoardHidden, ATTENDING_LABEL, QUESTIONS, fmtPts, smallestTeam, totals, useConfig, useDb, useTeams, useValue, type Guest, type PointEntry, useGuests, worldsOf, useFinaleCountdown, FINALE_FULL_AT } from '../model'
 
 const MY_KEY = MY_GUEST_KEY
 
@@ -368,7 +368,7 @@ function Stage({ me, myId, guests, tasks }: { me: Guest; myId: string; guests: R
   const revealed = !!useValue<boolean>('state/teamsRevealed')
   const teams = useTeams()
   const myTeam = teams.find(([id]) => id === me.teamId)?.[1]
-  const points = useValue<Record<string, PointEntry>>('points')
+  const points = usePointsWithMissions()
   const started = !!useValue<boolean>('state/started')
   const finale = useFinale()
   const hidden = useBoardHidden() && !finale
