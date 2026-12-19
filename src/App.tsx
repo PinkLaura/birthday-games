@@ -8,6 +8,7 @@ import GuestView from './views/Guest'
 import HostView from './views/Host'
 import ScreenView from './views/Screen'
 import { FinaleBanner } from './views/FinaleCountdown'
+import FitScreen from './views/FitScreen'
 
 function useHash() {
   const [hash, setHash] = useState(location.hash)
@@ -36,7 +37,7 @@ export default function App() {
   ) : (
     <>
       {!isHost && !DEMO_MODE && !EMBED && <Curtains key={route.startsWith('schermo') ? 's' : 'g'} />}
-      {route.startsWith('schermo') ? <ScreenView /> : isHost ? <HostView /> : <GuestView />}
+      {route.startsWith('schermo') ? <FitScreen><ScreenView /></FitScreen> : isHost ? <HostView /> : <GuestView />}
       {!isHost && <FinaleBanner />}
     </>
   )
