@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSlideshow, SLIDE_SECONDS } from './Slideshow'
+import { useSlideshow, useSlides, useNow, slideIndex, wrap, SLIDE_SECONDS } from './Slideshow'
 import {
   DEFAULT_CONFIG,
   DEFAULT_TEAMS,
@@ -220,7 +220,7 @@ export default function HostView() {
     slideDone.current = true
     history.replaceState(null, '', location.pathname + location.hash)
     if (raw === '0') db.remove('state/slideshow')
-    else db.set('state/slideshow', Date.now()).then(() => alert('Fatto: sul proiettore girano le risposte degli ospiti. Per fermarle: Giochi, «Ferma le risposte sul proiettore».'))
+    else db.set('state/slideSeed', Date.now()).then(() => db.set('state/slideshow', Date.now())).then(() => alert('Fatto: sul proiettore girano le risposte degli ospiti. Per fermarle: Giochi, «Ferma le risposte sul proiettore».'))
   }, [db, authorized])
 
   // Link rapido: ?timer=4:30#/regia fa partire un timer sul proiettore (chiede conferma).
@@ -318,6 +318,7 @@ export default function HostView() {
         </nav>
       </header>
       <Transfers guests={guestsAll || {}} />
+      <SlideTop />
       {tab === 'giochi' && <Games guests={guestsAll || {}} />}
       {tab === 'punti' && <Points />}
       {tab === 'squadre' && <Teams />}
@@ -993,15 +994,65 @@ function ScreenTimerButton() {
   )
 }
 
-function SlideshowButton() {
+function SlideTop() {
   const db = useDb()!
   const on = useSlideshow()
+  const seed = useValue<number>('state/slideSeed')
+  // giro avviato prima dei controlli: si fissa l'ordine attuale, così pausa e frecce non lo rimescolano
+  useEffect(() => {
+    if (on && seed === null) db.set('state/slideSeed', on)
+  }, [db, on, seed])
+  if (!on) return null
+  return (
+    <section className="card">
+      <h2>Risposte sul proiettore</h2>
+      <SlideshowButton />
+    </section>
+  )
+}
+
+function SlideshowButton({ startOnly }: { startOnly?: boolean }) {
+  const db = useDb()!
+  const on = useSlideshow()
+  const paused = useValue<number>('state/slidePaused')
+  const { slides, guests } = useSlides(on)
+  const now = useNow(1000)
+  const T = SLIDE_SECONDS * 1000
+  if (!on)
+    return (
+      <>
+        <p className="muted">{`Dopo i giochi: sul proiettore girano a caso le risposte alle 4 domande con nome e foto, una ogni ${SLIDE_SECONDS} secondi (senza gli aneddoti già usati in Chi l’ha detto).`}</p>
+        <button className="btn primary" onClick={async () => { const t = Date.now(); await db.set('state/slideSeed', t); await db.set('state/slideshow', t) }}>💬 Proietta le risposte degli ospiti</button>
+      </>
+    )
+  if (startOnly) return <p className="muted">Le risposte girano sul proiettore: i controlli sono in cima alla pagina.</p>
+  const cur = slideIndex(on, paused, now)
+  const isPaused = typeof paused === 'number'
+  const go = (i: number) => (isPaused ? db.set('state/slidePaused', i) : db.set('state/slideshow', Date.now() - i * T - 100))
+  const n = slides.length
+  const s = n ? slides[wrap(cur, n)] : null
   return (
     <>
-      <p className="muted">{on ? 'Sul proiettore girano le risposte degli ospiti con chi le ha scritte.' : `Dopo i giochi: sul proiettore girano a caso le risposte alle 4 domande con nome e foto, una ogni ${SLIDE_SECONDS} secondi (senza gli aneddoti già usati in Chi l’ha detto).`}</p>
-      <button className={`btn ${on ? 'ghost' : 'primary'}`} onClick={() => (on ? db.remove('state/slideshow') : db.set('state/slideshow', Date.now()))}>
-        {on ? 'Ferma le risposte sul proiettore' : '💬 Proietta le risposte degli ospiti'}
-      </button>
+      <p className="muted">
+        {isPaused ? 'In pausa' : 'In giro'} · {n ? `${wrap(cur, n) + 1} di ${n}` : 'nessuna risposta'}
+        {s ? ` · ${guests[s.gid]?.name || ''}` : ''}
+      </p>
+      <div className="row slide-controls">
+        <button className="btn ghost" onClick={() => go(cur - 1)}>‹ Indietro</button>
+        <button
+          className="btn primary"
+          onClick={async () => {
+            if (isPaused) {
+              await db.set('state/slideshow', Date.now() - cur * T - 100)
+              await db.remove('state/slidePaused')
+            } else await db.set('state/slidePaused', cur)
+          }}
+        >
+          {isPaused ? '▶ Riprendi' : '⏸ Pausa'}
+        </button>
+        <button className="btn ghost" onClick={() => go(cur + 1)}>Avanti ›</button>
+      </div>
+      <button className="btn ghost" onClick={async () => { await db.remove('state/slidePaused'); await db.remove('state/slideshow') }}>Ferma le risposte sul proiettore</button>
     </>
   )
 }
@@ -1054,7 +1105,7 @@ function Missions({ guests }: { guests: Record<string, Guest> }) {
         <hr />
         <FinaleButton />
         <hr />
-        <SlideshowButton />
+        <SlideshowButton startOnly />
         <hr />
         <ScreenTimerButton />
         <hr />

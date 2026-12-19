@@ -17,14 +17,23 @@ export function useSlideshow() {
   return useValue<number>('state/slideshow')
 }
 
-export default function Slideshow({ start }: { start: number }) {
-  const guests = useGuests() || {}
-  const chi = useValue<ChiState>(CHI_PATH)
+export const slideIndex = (start: number, paused: number | null | undefined, now: number) =>
+  typeof paused === 'number' ? paused : Math.floor((now - start) / (SLIDE_SECONDS * 1000))
+export const wrap = (i: number, n: number) => ((i % n) + n) % n
+
+export function useNow(ms = 1000) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000)
+    const t = setInterval(() => setNow(Date.now()), ms)
     return () => clearInterval(t)
-  }, [])
+  }, [ms])
+  return now
+}
+
+export function useSlides(start: number | null | undefined) {
+  const seed = useValue<number>('state/slideSeed') || start
+  const guests = useGuests() || {}
+  const chi = useValue<ChiState>(CHI_PATH)
   const used = useMemo(() => {
     const rounds = chi?.rounds || []
     return new Set(rounds.slice(0, chi?.played ?? rounds.length).map((r) => r.author))
@@ -38,15 +47,22 @@ export default function Slideshow({ start }: { start: number }) {
         out.push({ gid, key, text })
       }
     out.sort((a, b) => (a.gid + a.key).localeCompare(b.gid + b.key))
-    const rnd = seeded(start)
+    const rnd = seeded(seed || 1)
     for (let i = out.length - 1; i > 0; i--) {
       const j = Math.floor(rnd() * (i + 1))
       ;[out[i], out[j]] = [out[j], out[i]]
     }
     return out
-  }, [guests, used, start])
+  }, [guests, used, seed])
+  return { slides, guests }
+}
+
+export default function Slideshow({ start }: { start: number }) {
+  const { slides, guests } = useSlides(start)
+  const paused = useValue<number>('state/slidePaused')
+  const now = useNow()
   if (!slides.length) return <div className="screen finale-screen"><p className="muted">Nessuna risposta da mostrare.</p></div>
-  const i = Math.floor(Math.max(0, now - start) / (SLIDE_SECONDS * 1000)) % slides.length
+  const i = wrap(slideIndex(start, paused, now), slides.length)
   const s = slides[i]
   const g = guests[s.gid]
   const label = QUESTIONS.find(([k]) => k === s.key)?.[1] || ''

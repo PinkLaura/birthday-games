@@ -1302,3 +1302,5 @@ html.fit-screen, html.fit-screen body { overflow: hidden; height: 100%; }
 .slide-text { font-family: 'Jost', sans-serif; font-size: clamp(28px, 4.2vw, 64px); line-height: 1.25; max-width: 1200px; margin: 0 auto; }
 .slideshow .game-answer { font-size: 40px; margin: 0; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.slide-controls { display: flex; gap: 8px; margin-bottom: 8px; }
+.slide-controls .btn { flex: 1; white-space: nowrap; padding-left: 6px; padding-right: 6px; font-size: 13px; min-width: 0; }
