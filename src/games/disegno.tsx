@@ -55,7 +55,8 @@ export const DISEGNO_RULES = [
   'La regia vota il disegno da 0 a 4 e dà 2 punti in più se avete indovinato. Il primo round è un tutorial e non vale punti.',
 ]
 
-const DICT_RULE = 'Sì a: cerchio, quadrato, rettangolo, triangolo, linea, curva, righe, e dove e quanto grandi. No a: stella, cuore, bandiera o qualsiasi oggetto. Vietato dire cos’è o a cosa assomiglia!'
+const DICT_YES = 'Sì a: cerchio, quadrato, rettangolo, triangolo, linea, curva, righe, e dove e quanto grandi.'
+const DICT_NO = 'No a: stella, cuore, bandiera o qualsiasi oggetto. Vietato dire cos’è o a cosa assomiglia!'
 
 // Disegni di prova per le demo (quelli veri sono nel database, sezione contenuti, mai nel codice pubblico)
 export const DEMO_DISEGNO_ROUNDS: DisegnoRound[] = [
@@ -192,8 +193,12 @@ export function DisegnoGuest({ me, myId, guests }: { me: Guest; myId: string; gu
         <div className="eyebrow">{g.phase === 'ready' ? 'Tocca a te: detti tu' : 'Detta!'}</div>
         <Picture svg={round.svg} />
         <p className="game-wait">
-          Fai disegnare a <strong>{first(guests[role!.draw]?.name)}</strong> questo disegno. {DICT_RULE}
+          Fai disegnare a <strong>{first(guests[role!.draw]?.name)}</strong> questo disegno.
         </p>
+        <div className="dict-rule">
+          <p>{DICT_YES}</p>
+          <p>{DICT_NO}</p>
+        </div>
         {round.tips && (
           <ul className="bozzetto-tips">
             {round.tips.map((t) => (
@@ -608,7 +613,7 @@ export function DisegnoHost({ guests }: { guests: Record<string, Guest> }) {
             )}
             {g.phase === 'reveal' && (
               <button className="btn primary" onClick={next}>
-                {isTutorial(g.index) ? 'Tutorial finito, si comincia' : `Assegna i punti e ${g.index + 1 >= g.rounds.length ? 'chiudi' : 'vai avanti'}`}
+                {isTutorial(g.index) ? 'Tutorial finito, si comincia' : g.index + 1 >= g.rounds.length ? 'Chiudi il gioco' : 'Prossimo round ›'}
               </button>
             )}
           </>

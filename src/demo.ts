@@ -57,14 +57,14 @@ export async function seedLiveGame(db: Db) {
   await db.update(`guests/${me}`, { uid, attending: 'si', rsvpAt: Date.now(), questionsPrompted: true })
   // anche gli altri ospiti in squadra hanno già il biglietto (servono per la vista "Altro ospite")
   const demoAns = [
-    { ricordo: 'Ci siamo perse a Venezia cercando un bacaro', outfit: 'Dal baule della nonna', origine: 'Bergamo, dove la polenta è una religione' },
-    { ricordo: 'Karaoke fino alle 4 cantando Mina', outfit: 'Mercatino di Senigallia', origine: 'Napoli, il caffè più buono del mondo' },
-    { ricordo: 'Abbiamo sbagliato treno e siamo finite a Chiasso', outfit: 'Prestito di mia sorella', origine: 'Torino, città magica' },
-    { ricordo: 'Il primo giorno di lavoro mi ha prestato una penna rosa', outfit: 'Vinted, ovviamente', origine: 'Cagliari, mare tutto l’anno' },
-    { ricordo: 'Una torta bruciata a un compleanno', outfit: 'Costume di carnevale del 2009', origine: 'Lecce, barocco ovunque' },
-    { ricordo: 'Abbiamo ballato sotto la pioggia a un concerto', outfit: 'Comprato apposta e mai più messo', origine: 'Trento, montagne e mele' },
-    { ricordo: 'Mi ha convinta a fare un corso di tango', outfit: 'Armadio di mia madre', origine: 'Palermo, arancine (non arancini)' },
-    { ricordo: 'Ci siamo vestite uguali per sbaglio', outfit: 'Fondo del cassetto', origine: 'Genova, focaccia a colazione' },
+    { ricordo: 'Ci siamo perse a Venezia cercando un bacaro', outfit: 'Dal baule della nonna', origine: 'Bergamo, dove la polenta è una religione', aneddoto: 'So recitare l’alfabeto al contrario in 10 secondi' },
+    { ricordo: 'Karaoke fino alle 4 cantando Mina', outfit: 'Mercatino di Senigallia', origine: 'Napoli, il caffè più buono del mondo', aneddoto: 'Da piccola volevo fare la domatrice di leoni' },
+    { ricordo: 'Abbiamo sbagliato treno e siamo finite a Chiasso', outfit: 'Prestito di mia sorella', origine: 'Torino, città magica', aneddoto: 'Ho vinto una gara di torte… con una torta comprata' },
+    { ricordo: 'Il primo giorno di lavoro mi ha prestato una penna rosa', outfit: 'Vinted, ovviamente', origine: 'Cagliari, mare tutto l’anno', aneddoto: 'Ho stretto la mano a un ministro con il ketchup sulle dita' },
+    { ricordo: 'Una torta bruciata a un compleanno', outfit: 'Costume di carnevale del 2009', origine: 'Lecce, barocco ovunque', aneddoto: 'Mi sono addormentata a un concerto in prima fila' },
+    { ricordo: 'Abbiamo ballato sotto la pioggia a un concerto', outfit: 'Comprato apposta e mai più messo', origine: 'Trento, montagne e mele', aneddoto: 'Ho un gatto che si chiama Mozart e odia la musica' },
+    { ricordo: 'Mi ha convinta a fare un corso di tango', outfit: 'Armadio di mia madre', origine: 'Palermo, arancine (non arancini)', aneddoto: 'Ho fatto la comparsa in un film e mi hanno tagliata' },
+    { ricordo: 'Ci siamo vestite uguali per sbaglio', outfit: 'Fondo del cassetto', origine: 'Genova, focaccia a colazione', aneddoto: 'Colleziono cartoline di posti dove non sono mai stata' },
   ]
   let ai = 0
   for (const [gid, g] of Object.entries(guests))

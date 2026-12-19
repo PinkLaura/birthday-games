@@ -451,7 +451,7 @@ export function ChiHost({ guests: realGuests }: { guests: Record<string, Guest> 
               </button>
             ) : (
               <button className="btn primary" onClick={next}>
-                Assegna i punti e {g.index + 1 >= g.rounds.length ? 'chiudi' : 'vai avanti'}
+                {g.index + 1 >= g.rounds.length ? 'Chiudi il gioco' : 'Prossimo round ›'}
               </button>
             )}
           </>

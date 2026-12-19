@@ -588,7 +588,7 @@ export function EmojiHost(_props: { guests: Record<string, Guest> }) {
               ))}
             </ul>
             <button className="btn primary" onClick={() => next(true)}>
-              {isPractice(g.index) ? 'Prova finita, si comincia' : `Assegna i punti e ${g.index + 1 >= g.rounds.length ? 'chiudi' : 'vai avanti'}`}
+              {isPractice(g.index) ? 'Prova finita, si comincia' : g.index + 1 >= g.rounds.length ? 'Chiudi il gioco' : 'Prossimo round ›'}
             </button>
           </>
         )}

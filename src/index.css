@@ -1283,3 +1283,10 @@ body.in-mission .finale-banner { bottom: calc(16px + env(safe-area-inset-bottom,
 
 /* punti presi in una missione: piccoli, accanto allo stato */
 .task-pts { flex: none; font-family: 'Oswald', sans-serif; font-size: 13px; letter-spacing: .06em; color: var(--muted); margin-right: 6px; }
+
+/* Bozzetto: regole per chi detta, sotto la frase principale */
+.dict-rule { margin: 4px auto 0; max-width: 34ch; text-align: center; font-size: .88rem; line-height: 1.4; opacity: .7; }
+.dict-rule p { margin: 0 0 8px; }
+
+/* con la navbar in basso l'ultima riga deve poter salire sopra il cerchio centrale */
+.phone.with-nav { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }

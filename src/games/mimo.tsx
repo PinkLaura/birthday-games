@@ -29,6 +29,8 @@ export interface MimoState {
   index: number
   played?: number
   phase: MimoPhase
+  // round di cui la regia ha già mandato la scena agli attori (prima confermi chi recita, poi la mandi)
+  shown?: number
   endsAt?: number
   seconds: number
   max: number
@@ -147,7 +149,17 @@ export function MimoGuest({ me, myId, guests }: { me: Guest; myId: string; guest
       </GameShell>
     )
 
-  // Gli attori vedono la scena da subito, per prepararsi.
+  // Gli attori vedono la scena solo quando la regia la manda (o quando parte il tempo).
+  const sceneSent = g.phase === 'play' || g.shown === g.index
+  if (isActor && g.phase === 'ready' && !sceneSent)
+    return (
+      <GameShell>
+        {head}
+        <div className="eyebrow">Tocca a te: sali sul palco</div>
+        <div className="mimo-category">{round.category}</div>
+        <p className="game-wait">Sei tu l’attore della tua squadra. La scena arriva qui tra poco, quando la regia la manda.</p>
+      </GameShell>
+    )
   if (isActor && (g.phase === 'ready' || g.phase === 'play'))
     return (
       <GameShell>
@@ -412,12 +424,16 @@ export function MimoHost({ guests }: { guests: Record<string, Guest> }) {
 
         {g.phase === 'ready' && (
           <>
-            <p className="muted">Attori di questo round (la scena è già sui loro telefoni). Se qualcuno manca, cambialo.</p>
+            <p className="muted">
+              {g.shown === g.index
+                ? 'La scena è sui telefoni degli attori. Quando sono pronti, dai il via.'
+                : 'Attori di questo round: controlla che ci siano tutti (se qualcuno manca, cambialo), poi manda la scena ai loro telefoni.'}
+            </p>
             <ul className="verdict-list">
               {teams.map(([id, t]) => (
                 <li key={id} style={{ ['--team' as string]: t.color }}>
                   <span className="name">{t.name}</span>
-                  <select className="input" value={actors[id] || ''} onChange={(e) => db.set(`${MIMO_PATH}/actors/${g.index}/${id}`, e.target.value || null)}>
+                  <select className="input" value={actors[id] || ''} disabled={g.shown === g.index} onChange={(e) => db.set(`${MIMO_PATH}/actors/${g.index}/${id}`, e.target.value || null)}>
                     <option value="">—</option>
                     {memberOptions(id).map(([gid, x]) => (
                       <option key={gid} value={gid}>
@@ -430,9 +446,15 @@ export function MimoHost({ guests }: { guests: Record<string, Guest> }) {
               ))}
             </ul>
             <div className="row">
-              <button className="btn primary" onClick={play}>
-                Via! ({g.seconds} s)
-              </button>
+              {g.shown === g.index ? (
+                <button className="btn primary" onClick={play}>
+                  Via! ({g.seconds} s)
+                </button>
+              ) : (
+                <button className="btn primary" onClick={() => db.update(MIMO_PATH, { shown: g.index })}>
+                  Manda la scena agli attori
+                </button>
+              )}
               <button className="btn" onClick={() => goTo(g.index + 1)}>
                 Salta questo
               </button>
@@ -488,7 +510,7 @@ export function MimoHost({ guests }: { guests: Record<string, Guest> }) {
               </button>
             ) : (
               <button className="btn primary" onClick={next}>
-                Assegna i punti e {g.index + 1 >= g.rounds.length ? 'chiudi' : 'vai avanti'}
+                {g.index + 1 >= g.rounds.length ? 'Chiudi il gioco' : 'Prossimo round ›'}
               </button>
             )}
           </>

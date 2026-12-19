@@ -836,15 +836,7 @@ function Games({ guests }: { guests: Record<string, Guest> }) {
   const active = useValue<string>('state/activeGame')
   const game =
     active === MIMO_GAME ? <MimoHost guests={guests} /> : active === CHI_GAME ? <ChiHost guests={guests} /> : active === DISEGNO_GAME ? <DisegnoHost guests={guests} /> : active === EMOJI_GAME ? <EmojiHost guests={guests} /> : null
-  if (game)
-    return (
-      <>
-        {game}
-        <section className="card">
-          <FinaleButton />
-        </section>
-      </>
-    )
+  if (game) return game
   return (
     <div className="games-layout">
       <div className="games-col">
@@ -863,7 +855,7 @@ function Games({ guests }: { guests: Record<string, Guest> }) {
 }
 
 // Missioni: le cose che gli ospiti fanno da soli prima dei giochi, e gli interruttori della serata.
-// Fine dei giochi: 15 secondi di conto alla rovescia (il gioco in corso resta aperto per le ultime risposte), poi podio.
+// Fine dei giochi: 15 secondi di conto alla rovescia poi podio.
 function FinaleButton() {
   const db = useDb()!
   const finale = useFinale()
@@ -875,7 +867,7 @@ function FinaleButton() {
           ? 'Telefoni e proiettore mostrano il podio con il trofeo.'
           : countdown
             ? 'Conto alla rovescia in corso su telefoni e proiettore…'
-            : `A fine serata: ${FINALE_SECONDS} secondi di conto alla rovescia su telefoni e proiettore (il gioco in corso resta aperto per le ultime risposte), poi podio con coriandoli.`}
+            : `A fine serata: ${FINALE_SECONDS} secondi di conto alla rovescia su telefoni e proiettore poi podio con coriandoli.`}
       </p>
       <button
         className={`btn ${finale ? 'ghost' : 'primary'}`}
