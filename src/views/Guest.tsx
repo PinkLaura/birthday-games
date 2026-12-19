@@ -90,6 +90,19 @@ export default function GuestView() {
 
   const me = myId && guests ? guests[myId] : null
 
+  // Stesso telefono ma sessione nuova (browser dentro WhatsApp/Instagram, dati cancellati...): il biglietto
+  // ha ancora il vecchio uid e ogni salvataggio viene rifiutato. Si chiede alla regia di riassegnarlo (auto: la regia
+  // aperta lo conferma da sola, perché questo telefono aveva già il biglietto). Se il biglietto non ha uid, lo si riprende.
+  const healed = useRef(false)
+  useEffect(() => {
+    if (!db || db.mode === 'locale' || AS_GUEST || !uid || !myId || !guests?.[myId] || healed.current) return
+    const g = guests[myId]
+    if (g.uid === uid) return
+    healed.current = true
+    if (!g.uid) db.update(`guests/${myId}`, { uid }).catch(() => db.set(`transfers/${myId}`, { uid, at: Date.now(), auto: true }))
+    else db.set(`transfers/${myId}`, { uid, at: Date.now(), auto: true }).catch(() => {})
+  }, [db, uid, myId, guests])
+
   // Se la regia ha cancellato la persona, si torna all'iscrizione.
   useEffect(() => {
     if (guests !== undefined && myId && !guests?.[myId]) {
@@ -696,12 +709,18 @@ function PickPhoto({ id, me, onDone }: { id: string; me?: Guest; onDone?: () => 
   const confirm = async () => {
     if (!data) return
     setBusy(true)
-    await db.set(`photos/${id}`, { data, prop })
-    await db.update(`guests/${id}`, { emoji: me?.emoji || randomEmoji(), hasPhoto: true })
-    setBusy(false)
-    onDone?.()
+    setError('')
+    try {
+      await db.set(`photos/${id}`, { data, prop })
+      await db.update(`guests/${id}`, { emoji: me?.emoji || randomEmoji(), hasPhoto: true })
+      setBusy(false)
+      onDone?.()
+    } catch {
+      setBusy(false)
+      setError('Non riesco a salvare: la regia sta riassegnando il biglietto a questo telefono. Riprova tra qualche secondo.')
+    }
   }
-  const skip = () => db.update(`guests/${id}`, { emoji: randomEmoji() })
+  const skip = () => db.update(`guests/${id}`, { emoji: randomEmoji() }).catch(() => {})
 
   return (
     <section className={onDone ? 'form-page photo-step' : 'card box-office photo-step'}>
@@ -1068,16 +1087,25 @@ function QuestionsForm({ id, me, onSaved, onCancel }: { id: string; me: Guest; o
     db.set(`guests/${id}/answers`, Object.fromEntries(QUESTIONS.map(([k]) => [k, (d[k] || '').trim().slice(0, 300)])))
   // Salvataggio automatico mentre si scrive: tornando indietro le risposte parziali restano.
   useEffect(() => {
-    const t = setTimeout(() => store(draft), 600)
+    const t = setTimeout(() => store(draft).catch(() => {}), 600)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft])
+  const [err, setErr] = useState('')
   const save = async () => {
-    await store(draft)
-    onSaved()
+    try {
+      await store(draft)
+      onSaved()
+    } catch {
+      setErr('Non riesco a salvare: la regia sta riassegnando il biglietto a questo telefono. Riprova tra qualche secondo.')
+    }
   }
   const leave = async () => {
-    await store(draft)
+    try {
+      await store(draft)
+    } catch {
+      /* resta nella bozza: si riprova al prossimo salvataggio */
+    }
     onCancel()
   }
   return (
@@ -1098,6 +1126,7 @@ function QuestionsForm({ id, me, onSaved, onCancel }: { id: string; me: Guest; o
       <button className="btn primary" onClick={save}>
         Salva le risposte
       </button>
+      {err && <p className="error">{err}</p>}
       <button className="btn link" onClick={leave}>
         Più tardi
       </button>

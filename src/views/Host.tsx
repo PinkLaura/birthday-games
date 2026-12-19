@@ -170,6 +170,14 @@ export default function HostView() {
     }
   }, [db, authorized, guestsAll])
 
+  // Cambio telefono automatico: lo stesso telefono con una sessione nuova (auto: true) si riassegna da solo.
+  const transfersAll = useValue<Record<string, { uid: string; at: number; auto?: boolean }>>('transfers')
+  useEffect(() => {
+    if (!db || !authorized || !transfersAll || !guestsAll) return
+    for (const [gid, t] of Object.entries(transfersAll))
+      if (t?.auto && t.uid && guestsAll[gid]) db.update(`guests/${gid}`, { uid: t.uid }).then(() => db.remove(`transfers/${gid}`))
+  }, [db, authorized, transfersAll, guestsAll])
+
   // Link rapido mandato in chat: ?no=Nome1,Nome2#/regia segna "non vengono" (chiede conferma con i nomi completi).
   // I nomi stanno solo nel link, mai nel codice.
   const noDone = useRef(false)
