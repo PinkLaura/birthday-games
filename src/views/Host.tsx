@@ -178,6 +178,36 @@ export default function HostView() {
       if (t?.auto && t.uid && guestsAll[gid]) db.update(`guests/${gid}`, { uid: t.uid }).then(() => db.remove(`transfers/${gid}`))
   }, [db, authorized, transfersAll, guestsAll])
 
+  // Link rapido mandato in chat: ?ospite=Nome&ricordo=...&aneddoto=...&outfit=...&origine=...#/regia
+  // scrive le risposte di un ospite al posto suo (chiede conferma). I testi stanno solo nel link.
+  const ansDone = useRef(false)
+  useEffect(() => {
+    if (!db || !authorized || !guestsAll || ansDone.current) return
+    const q = new URLSearchParams(location.search)
+    const who = q.get('ospite')
+    if (!who) return
+    ansDone.current = true
+    const clean = () => history.replaceState(null, '', location.pathname + location.hash)
+    const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+    const hits = Object.entries(guestsAll).filter(([, g]) => norm(g.name).startsWith(norm(who)))
+    if (hits.length !== 1) {
+      alert(hits.length ? 'Più ospiti con questo nome: ' + hits.map(([, g]) => g.name).join(', ') + '. Scrivi nome e cognome nel link.' : 'Nessun ospite trovato: ' + who)
+      return clean()
+    }
+    const [gid, g] = hits[0]
+    const ans: Record<string, string> = {}
+    for (const [k] of QUESTIONS) {
+      const v = q.get(k)
+      if (v && v.trim()) ans[k] = v.trim().slice(0, 300)
+    }
+    if (!Object.keys(ans).length) return clean()
+    if (!confirm('Scrivo le risposte di ' + g.name + ':\n\n' + Object.values(ans).map((v) => '• ' + v).join('\n') + '\n\nConfermi?')) return clean()
+    db.update(`guests/${gid}/answers`, ans).then(() => {
+      alert('Fatto: risposte di ' + g.name + ' salvate.')
+      clean()
+    })
+  }, [db, authorized, guestsAll])
+
   // Link rapido mandato in chat: ?no=Nome1,Nome2#/regia segna "non vengono" (chiede conferma con i nomi completi).
   // I nomi stanno solo nel link, mai nel codice.
   const noDone = useRef(false)
