@@ -28,6 +28,7 @@ import { MIMO_GAME, MimoHost } from '../games/mimo'
 import { CHI_GAME, ChiHost } from '../games/chi'
 import { DISEGNO_GAME, DisegnoHost } from '../games/disegno'
 import { EMPTY_RULES, useContent, type Content } from '../content'
+import { SCREEN_SIZE_DEFAULT, SCREEN_TOP_DEFAULT } from './FitScreen'
 
 type Tab = 'giochi' | 'punti' | 'squadre' | 'impostazioni'
 
@@ -781,6 +782,7 @@ function Settings() {
       </section>
       <section className="card">
         <h2>Schermi</h2>
+        <ScreenAdjust />
         <p>
           <a href="#/schermo" target="_blank" rel="noreferrer">
             Apri il proiettore ↗
@@ -856,6 +858,29 @@ function Games({ guests }: { guests: Record<string, Guest> }) {
 
 // Missioni: le cose che gli ospiti fanno da soli prima dei giochi, e gli interruttori della serata.
 // Fine dei giochi: 15 secondi di conto alla rovescia poi podio.
+// Grandezza e posizione dell'immagine sul proiettore, regolabili dal telefono mentre si guarda il muro.
+function ScreenAdjust() {
+  const db = useDb()!
+  const size = useValue<number>('config/screenSize') ?? SCREEN_SIZE_DEFAULT
+  const top = useValue<number>('config/screenTop') ?? SCREEN_TOP_DEFAULT
+  const set = (k: string, v: number, lo: number, hi: number) => db.set(`config/${k}`, Math.min(hi, Math.max(lo, v)))
+  return (
+    <>
+      <p className="muted">Grandezza sul proiettore: {size}%</p>
+      <div className="row">
+        <button className="btn ghost" onClick={() => set('screenSize', size - 5, 30, 100)}>− Più piccolo</button>
+        <button className="btn ghost" onClick={() => set('screenSize', size + 5, 30, 100)}>+ Più grande</button>
+      </div>
+      <p className="muted">Posizione: {top === 0 ? 'in alto' : top >= 100 ? 'in basso' : `${top}% verso il basso`}</p>
+      <div className="row">
+        <button className="btn ghost" onClick={() => set('screenTop', top - 25, 0, 100)}>↑ Su</button>
+        <button className="btn ghost" onClick={() => set('screenTop', top + 25, 0, 100)}>↓ Giù</button>
+      </div>
+      <hr />
+    </>
+  )
+}
+
 function FinaleButton() {
   const db = useDb()!
   const finale = useFinale()
