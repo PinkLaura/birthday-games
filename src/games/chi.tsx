@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import RulesButton from './Rules'
-import { GameShell, ResultBlock, TimerArc, WaitVerdict, practiceLabel, useSecondsLeft } from './emoji'
+import { GameShell, ResultBlock, TimerArc, WaitVerdict, practiceLabel, useSecondsLeft, awardOnce, awardedRounds } from './emoji'
 import Avatar from '../Avatar'
 import { fmtPts, useDb, useGuests, useTeams, useValue, type Guest } from '../model'
 
@@ -307,6 +307,7 @@ export function ChiHost({ guests: realGuests }: { guests: Record<string, Guest> 
     const laura = lauraAll.filter((_, i) => !skip['laura:' + i])
     if (!authors.length && !laura.length) return
     await db.set(CHI_PATH, { rounds: [practiceRound(realGuests), ...buildRounds(realGuests, authors, laura)], index: 0, phase: 'ready', seconds, pts } satisfies ChiState)
+    awardedRounds.clear()
     await db.set('state/activeGame', CHI_GAME)
   }
   const play = () => db.update(CHI_PATH, { phase: 'play', endsAt: Date.now() + (g?.seconds || seconds) * 1000 })
@@ -321,7 +322,7 @@ export function ChiHost({ guests: realGuests }: { guests: Record<string, Guest> 
     }
   const next = async () => {
     if (!g) return
-    for (const [tid, p] of Object.entries(teamPts)) if (p) await db.push('points', { teamId: tid, pts: p, reason: `${NAME} round ${g.index}`, ts: Date.now() })
+    if (awardOnce(`chi:${g.index}:${round?.text}`)) for (const [tid, p] of Object.entries(teamPts)) if (p) await db.push('points', { teamId: tid, pts: p, reason: `${NAME} round ${g.index}`, ts: Date.now() })
     const last = g.index + 1 >= g.rounds.length
     await db.update(CHI_PATH, last ? { phase: 'done' } : { phase: 'ready', index: g.index + 1 })
   }

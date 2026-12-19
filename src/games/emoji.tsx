@@ -35,6 +35,10 @@ const OLD_NAMES: Record<string, string[]> = { emoji: ['Il film muto'] }
 export const isGameReason = (reason: string | undefined, gid: string) => !!reason && [GAME_NAMES[gid], ...(OLD_NAMES[gid] || [])].some((n) => reason.startsWith(n))
 export const GAME_ICONS: Record<string, string> = { emoji: '🎬', mimo: '🎭', chi: '🤫', disegno: '✏️' }
 export const EMOJI_PATH = 'games/emoji'
+// Un round dà punti una volta sola, anche se si tocca due volte "Prossimo round".
+export const awardedRounds = new Set<string>()
+export const awardOnce = (key: string) => (awardedRounds.has(key) ? false : (awardedRounds.add(key), true))
+
 export const EMOJI_POINTS = 3
 export const EMOJI_FIRST_BONUS = 1
 export const EMOJI_OPTIONAL_LAST = 2
@@ -461,13 +465,14 @@ export function EmojiHost(_props: { guests: Record<string, Guest> }) {
     const rs = listText !== null ? textToRounds(listText) : rounds
     if (!rs.length) return alert('Mancano i testi del gioco: caricali in Impostazioni ⚙️ > Contenuti segreti.')
     await db.set(EMOJI_PATH, { rounds: rs, index: 0, phase: 'ready', seconds } satisfies EmojiState)
+    awardedRounds.clear()
     await db.set('state/activeGame', EMOJI_GAME)
   }
   const play = () => db.update(EMOJI_PATH, { phase: 'play', endsAt: Date.now() + (g?.seconds || seconds) * 1000 })
   const addTime = () => g?.endsAt && db.update(EMOJI_PATH, { endsAt: g.endsAt + 30000 })
   const next = async (award: boolean) => {
     if (!g) return
-    if (award && !isPractice(g.index)) {
+    if (award && !isPractice(g.index) && awardOnce(`emoji:${g.index}:${g.rounds[g.index]?.title}`)) {
       const correct = teams.filter(([id]) => verdict[id]).map(([id]) => id)
       const first = correct.sort((a, b) => (answers[a]?.at || 0) - (answers[b]?.at || 0))[0]
       for (const id of correct)

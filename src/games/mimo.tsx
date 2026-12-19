@@ -1,7 +1,7 @@
 import { useContent } from '../content'
 import { useEffect, useState } from 'react'
 import RulesButton from './Rules'
-import { GameShell, ResultBlock, TimerArc, WaitVerdict, practiceLabel, useSecondsLeft } from './emoji'
+import { GameShell, ResultBlock, TimerArc, WaitVerdict, practiceLabel, useSecondsLeft, awardOnce, awardedRounds } from './emoji'
 import { useDb, useGuests, useTeams, useValue, type Guest } from '../model'
 
 // ---------------------------------------------------------------------------
@@ -356,6 +356,7 @@ export function MimoHost({ guests }: { guests: Record<string, Guest> }) {
     const fresh: MimoState = { rounds: [MIMO_PRACTICE, ...rs.filter((r) => !r.practice)], index: 0, phase: 'ready', seconds, max }
     fresh.actors = { 0: pickActors(null, guests, captains, teamIds) }
     await db.set(MIMO_PATH, fresh)
+    awardedRounds.clear()
     await db.set('state/activeGame', MIMO_GAME)
   }
   const play = () => db.update(MIMO_PATH, { phase: 'play', endsAt: Date.now() + (g?.seconds || seconds) * 1000 })
@@ -368,7 +369,7 @@ export function MimoHost({ guests }: { guests: Record<string, Guest> }) {
   }
   const next = async () => {
     if (!g) return
-    if (!g.rounds[g.index]?.practice)
+    if (!g.rounds[g.index]?.practice && awardOnce(`mimo:${g.index}:${g.rounds[g.index]?.scene}`))
       for (const id of teamIds)
         if (scores[id]) await db.push('points', { teamId: id, pts: scores[id], reason: `${NAME}, round ${g.index}`, ts: Date.now() })
     await goTo(g.index + 1)

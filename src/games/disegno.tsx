@@ -1,7 +1,7 @@
 import { useContent } from '../content'
 import { useEffect, useState } from 'react'
 import RulesButton from './Rules'
-import { GameShell, ResultBlock, TimerArc, WaitVerdict, autoCheck, useSecondsLeft } from './emoji'
+import { GameShell, ResultBlock, TimerArc, WaitVerdict, autoCheck, useSecondsLeft, awardOnce, awardedRounds } from './emoji'
 import { useDb, useGuests, useTeams, useValue, type Guest } from '../model'
 
 // ---------------------------------------------------------------------------
@@ -454,6 +454,7 @@ export function DisegnoHost({ guests }: { guests: Record<string, Guest> }) {
     const fresh: DisegnoState = { rounds: DEFAULT_DISEGNO_ROUNDS.slice(0, count), index: 0, phase: 'ready', seconds }
     fresh.roles = { 0: pickRoles(null, guests, captains, teamIds) }
     await db.set(DISEGNO_PATH, fresh)
+    awardedRounds.clear()
     await db.set('state/activeGame', DISEGNO_GAME)
   }
   const play = () => db.update(DISEGNO_PATH, { phase: 'play', endsAt: Date.now() + (g?.seconds || seconds) * 1000 })
@@ -466,7 +467,7 @@ export function DisegnoHost({ guests }: { guests: Record<string, Guest> }) {
   }
   const next = async () => {
     if (!g) return
-    if (!isTutorial(g.index))
+    if (!isTutorial(g.index) && awardOnce(`disegno:${g.index}:${g.rounds.length}`))
       for (const id of teamIds) {
         const p = pointsOf(votes[id] || 0, !!guessed[id])
         if (p) await db.push('points', { teamId: id, pts: p, reason: `${NAME}, round ${g.index}`, ts: Date.now() })
